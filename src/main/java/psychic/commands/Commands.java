@@ -63,6 +63,11 @@ public class Commands {
         add(new WaspCommand());
         add(new LocateCommand());
         add(new HelpCommand());
+        add(new CenterCommand());
+        add(new PanicCommand());
+        add(new ClearChatCommand());
+        add(new AutoVclipCommand());
+        add(new GarbageCleanerCommand());
 
         COMMANDS.sort(Comparator.comparing(Command::getName));
 

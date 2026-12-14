@@ -48,6 +48,7 @@ import psychic.utils.render.postprocess.ChamsShader;
 import psychic.utils.render.postprocess.PostProcessShaders;
 import psychic.utils.world.BlockIterator;
 import psychic.utils.world.BlockUtils;
+import psychic.utils.world.BreakManager;
 import meteordevelopment.orbit.EventBus;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
@@ -166,6 +167,7 @@ public class Psychic implements ClientModInitializer {
         Rotations.init();
         BlockIterator.init();
         BlockUtils.init();
+        BreakManager.init();
         MeteorStarscript.init();
         FullScreenRenderer.init();
         Renderer2D.init();

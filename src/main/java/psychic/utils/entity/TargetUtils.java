@@ -7,6 +7,7 @@ package psychic.utils.entity;
 
 import psychic.systems.friends.Friends;
 import psychic.systems.modules.combat.AntiBot;
+import psychic.systems.modules.combat.Teams;
 import psychic.utils.Utils;
 import psychic.utils.entity.fakeplayer.FakePlayerEntity;
 import psychic.utils.entity.fakeplayer.FakePlayerManager;
@@ -65,7 +66,7 @@ public class TargetUtils {
             if (player.isDeadOrDying() || player.getHealth() <= 0) return false;
             if (!PlayerUtils.isWithin(entity, range)) return false;
             if (!Friends.get().shouldAttack(player)) return false;
-            if (AntiBot.isBot(player)) return false;
+            if (AntiBot.isBot(player) || Teams.isTeammate(player)) return false;
             if (entity instanceof FakePlayerEntity fakePlayer) return !fakePlayer.noHit;
             return EntityUtils.getGameMode(player) == GameType.SURVIVAL;
         }, priority);

@@ -138,6 +138,9 @@ public class Hud extends System<Hud> implements Iterable<HudElement> {
         register(NotificationsHud.INFO);
         register(CooldownsHud.INFO);
         register(WatermarkHud.INFO);
+        register(RadarHud.INFO);
+        register(ElytraCountHud.INFO);
+        register(HorseInfoHud.INFO);
         register(MapHud.INFO);
         register(KeyboardHud.INFO);
 

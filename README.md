@@ -3,7 +3,7 @@
 # 🔮 Psychic
 
 **A modern Fabric utility client for Minecraft `26.2` (Java `25`)**  
-*Built on a clean Meteor architecture, supercharged with combat, movement, visual, HUD, and mixin upgrades inspired by [ThunderHack-Recode](https://github.com/Pan4ur/ThunderHack-Recode).*
+*Built on a clean Meteor architecture, supercharged with combat, CPVP, exploration, movement, visual, HUD, command, and mixin upgrades inspired by [ThunderHack-Recode](https://github.com/Pan4ur/ThunderHack-Recode), [Trouser-Streak](https://github.com/etianl/Trouser-Streak), [meteor-rejects](https://github.com/AntiCope/meteor-rejects), [MeteorPlus](https://github.com/MeteorClientPlus/MeteorPlus), and [LeavesHack](https://github.com/MrBZBZ/LeavesHack).*
 
 [![Minecraft](https://img.shields.io/badge/Minecraft-26.2-62B47A?style=for-the-badge&logo=minecraft&logoColor=white)](https://minecraft.net)
 [![Java](https://img.shields.io/badge/Java-25-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://adoptium.net)
@@ -24,6 +24,7 @@ Psychic combines the stability and modularity of the Meteor framework with high-
 | **`CombatTracker`** | Centrally tracks active PvP targets, per-player totem pops, Kills, Deaths, K/D ratio, and Killstreaks across modules and HUDs. |
 | **`NotificationManager`** | Event-driven toast notification queue for module toggles, kills, and low-totem alerts. |
 | **`HoleUtils`** | Fast reusable scanner supporting single/double holes and bedrock vs. indestructible checks. |
+| **`BreakManager`** | Tracks real-time primary and double-mine block destruction progress for all nearby players via packets. |
 
 ---
 
@@ -36,6 +37,12 @@ Psychic combines the stability and modularity of the Meteor framework with high-
 - **`AntiBot`** — Detects server anti-cheat bots (`TabList`, `ZeroPing`, `OfflineUUID`, `Combined`), integrated across `TargetUtils`, `KillAura`, `Nametags`, and `LocalPlayerMixin`.
 - **`AutoBuff`** — Automatically rotates downward and throws hotbar splash potions (`Strength`, `Speed`, `Fire Resistance`, `Regeneration`, `Instant Health`).
 - **`BowPop`** — Projectile velocity packet boost (`Fast`, `Strong`, `Minimal`) for bows, ender pearls, eggs, and snowballs.
+- **`AimAssist`** — Smooth FOV-gated camera aim assist with horizontal/vertical speed, weapon-only check, and `AntiBot` / `Teams` filtering.
+- **`ShieldBypass`** — Automatically swaps to an axe when hitting a player blocking with a shield.
+- **`Teams`** — Detects teammates by scoreboard team, display name color, or dyed leather armor, integrated into `TargetUtils` and `CrystalAura`.
+- **`AutoMine`** — Smart CPVP packet-miner prioritizing enemy burrow and surround blocks ranked by resulting crystal damage, with silent tool swap and instant re-mine.
+- **`PushCrystal`** — CPVP Piston-Crystal module that automatically sets up obsidian base, aligned piston, crystal, and redstone to push crystals into enemy holes.
+- **`AutoAnchor`** — Fast Overworld/End Respawn Anchor aura that places, charges with glowstone, and detonates with `min-damage`, `max-self-damage`, and `anti-suicide` checks.
 
 ---
 
@@ -47,6 +54,8 @@ Psychic combines the stability and modularity of the Meteor framework with high-
 - **`TickShift`** — Charges idle ticks while stationary and bursts timer speed when moving, with automatic rubberband reset.
 - **`AntiWeb`** — Counteracts cobwebs via `Solid`, `Timer`, or `Fly` modes.
 - **`BoatFly` & `EntitySpeed`** — Full flight control for boats/vehicles and smooth horizontal speed control for ridable mounts.
+- **`Freeze`** — Freezes player position and velocity in place with optional packet cancellation and auto-disable on damage.
+- **`FlightAntikick`** — Subtle periodic downward anti-kick pulses while airborne.
 
 ---
 
@@ -60,6 +69,22 @@ Psychic combines the stability and modularity of the Meteor framework with high-
 - **`KillEffect`** — Client-side `Lightning`, `FlameBurst`, or `TotemPop` effects on entity deaths.
 - **`DamageTint`** — Smooth low-health red vignette around screen edges.
 - **`SoundESP`** — 3D boxes and fading 2D labels at nearby sound event origins.
+- **`EyeFinder`** — Draws 3D sightlines from nearby players' eyes and highlights the exact block face they are looking at.
+- **`SkeletonESP`** — Renders 3D articulated player skeletons with limb animation and friend/enemy coloring.
+- **`MobGearESP`** — Highlights mobs wearing armor or holding enchanted/notable gear with 3D boxes, tracers, and toast alerts.
+- **`CaveDisturbanceDetector`** — Highlights underground torches and player-placed blocks in caves.
+- **`BreakESP`** — Powered by `BreakManager`: animated 3D progress boxes, miner names, percentages, and secondary double-mine highlights.
+- **`PlaceRender`** — Smooth shrinking/fading 3D placement animations with configurable easing curve and color gradients.
+
+---
+
+### 🌍 World & Exploration Modules
+- **`NewerNewChunks`** — Classifies newly generated vs older chunks via liquid flow and block heuristics, rendering color-coded chunk planes.
+- **`BaseFinder`** — Scans loaded chunks for clusters of player-placed signature blocks (chests, shulkers, beacons, portals, etc.) with 3D highlights and toast alerts.
+- **`ActivatedSpawnerDetector`** — Detects player-activated monster and trial spawners with 3D ESP, tracers, and coordinate alerts.
+- **`AutoFarm`** — Automatically harvests mature crops (wheat, carrots, potatoes, beetroot, nether wart) and replants seeds.
+- **`SafeMine`** — Prevents accidentally breaking the block directly beneath your feet or exposing adjacent lava.
+- **`GhostBlockFixer`** — Requests server block-state resyncs around your player to immediately clear client-side ghost blocks.
 
 ---
 
@@ -71,6 +96,11 @@ Psychic combines the stability and modularity of the Meteor framework with high-
 - **`ChestStealer`** — Automated container looting with randomized delay, item whitelist/blacklist, and auto-close.
 - **`AutoTpAccept`** — Automatically accepts `/tpa` requests with friends-only filtering and customizable keywords.
 - **`AutoEZ`** — Customizable post-kill messages with `{player}` and `{streak}` placeholders.
+- **`AutoExtinguish`** — Automatically places a water bucket under your feet when on fire (outside the Nether) and scoops it back up.
+- **`CoordinateProtector`** — Automatically blocks or redacts coordinate patterns in outgoing chat messages.
+- **`PlayerAlarms`** — Plays an alert chime and posts a toast notification when non-friend players enter visual range.
+- **`GamemodeNotifier`** — Alerts in chat and toast whenever any player on the server switches gamemode.
+- **`AutoLeave`** — Automatically runs a safe command (`/hub`, `/spawn`) or disconnects when health drops low or an unknown player enters range.
 
 ---
 
@@ -83,6 +113,18 @@ Psychic combines the stability and modularity of the Meteor framework with high-
 - **`CrosshairArrowsHud`** — 2D directional radar triangles around the crosshair color-coded for friends vs. enemies.
 - **`KeybindsHud`** — Live panel of bound modules and their `[KEY]` states.
 - **`KillStatsHud`** — Session Kills, Deaths, K/D ratio, and Killstreak tracker.
+- **`RadarHud`** — Yaw-rotated 2D minimap radar with crosshairs, border, friend/enemy coloring, and entity icons.
+- **`ElytraCountHud`** — Displays total usable Elytras in inventory plus equipped Elytra durability percentage.
+- **`HorseInfoHud`** — Live Speed (b/s), Jump Height (blocks), and HP display for the mount you ride or look at.
+
+---
+
+### ⌨️ Utility Commands
+- **`.center`** — Centers your position cleanly at `x.5, z.5` on the current block.
+- **`.panic`** — Instantly disables all active modules.
+- **`.clear-chat` (`.cc`)** — Clears in-game chat HUD history.
+- **`.auto-vclip <up|down>` (`.avclip`)** — Finds the nearest safe 2-block air pocket vertically and clips to it.
+- **`.gc` (`.clean-ram`)** — Triggers JVM garbage collection and reports freed memory.
 
 ---
 
@@ -111,5 +153,5 @@ Drop the built `.jar` file into your Minecraft `26.2` `mods/` folder alongside *
 ## 📄 Credits & License
 
 - Base architecture: [Meteor Client](https://github.com/MeteorDevelopment/meteor-client)
-- Feature inspiration: [ThunderHack-Recode](https://github.com/Pan4ur/ThunderHack-Recode)
+- Feature inspiration: [ThunderHack-Recode](https://github.com/Pan4ur/ThunderHack-Recode), [Trouser-Streak](https://github.com/etianl/Trouser-Streak), [meteor-rejects](https://github.com/AntiCope/meteor-rejects), [MeteorPlus](https://github.com/MeteorClientPlus/MeteorPlus), and [LeavesHack](https://github.com/MrBZBZ/LeavesHack)
 - Licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for details.

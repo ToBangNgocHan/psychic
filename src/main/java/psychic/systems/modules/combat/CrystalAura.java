@@ -1218,6 +1218,7 @@ public class CrystalAura extends Module {
             if (livingEntity instanceof Player player) {
                 if (player.getAbilities().instabuild || livingEntity == mc.player) continue;
                 if (!player.isAlive() || !Friends.get().shouldAttack(player)) continue;
+                if (AntiBot.isBot(player) || Teams.isTeammate(player)) continue;
 
                 if (ignoreNakeds.get()) {
                     if (player.getOffhandItem().isEmpty()

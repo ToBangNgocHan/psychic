@@ -418,6 +418,7 @@ public class Modules extends System<Modules> {
     }
 
     private void initCombat() {
+        add(new AimAssist());
         add(new AnchorAura());
         add(new AntiAnvil());
         add(new AntiBed());
@@ -425,11 +426,13 @@ public class Modules extends System<Modules> {
         add(new ArrowDodge());
         add(new AttributeSwap());
         add(new AutoAnvil());
+        add(new AutoAnchor());
         add(new AutoArmor());
         add(new AutoBuff());
         add(new AutoCity());
         add(new AutoEXP());
         add(new AutoLog());
+        add(new AutoMine());
         add(new AutoTotem());
         add(new AutoTrap());
         add(new AutoWeapon());
@@ -446,12 +449,15 @@ public class Modules extends System<Modules> {
         add(new KillAura());
         add(new MoreKnockback());
         add(new Offhand());
+        add(new PushCrystal());
         add(new Quiver());
         add(new SelfAnvil());
         add(new SelfTrap());
         add(new SelfWeb());
+        add(new ShieldBypass());
         add(new Surround());
         add(new TargetStrafe());
+        add(new Teams());
         add(new TriggerBot());
     }
 
@@ -460,6 +466,7 @@ public class Modules extends System<Modules> {
         add(new AntiAFK());
         add(new AntiHunger());
         add(new AutoEat());
+        add(new AutoExtinguish());
         add(new AutoClicker());
         add(new AutoFish());
         add(new AutoGap());
@@ -510,6 +517,8 @@ public class Modules extends System<Modules> {
         add(new EntitySpeed());
         add(new FastClimb());
         add(new Flight());
+        add(new FlightAntikick());
+        add(new Freeze());
         add(new GUIMove());
         add(new HighJump());
         add(new HoleSnap());
@@ -540,13 +549,16 @@ public class Modules extends System<Modules> {
         add(new Blur());
         add(new BossStack());
         add(new Breadcrumbs());
+        add(new BreakESP());
         add(new BreakIndicators());
         add(new CameraTweaks());
+        add(new CaveDisturbanceDetector());
         add(new Chams());
         add(new CityESP());
         add(new DamageTint());
         add(new EntityOwner());
         add(new ESP());
+        add(new EyeFinder());
         add(new Freecam());
         add(new FreeLook());
         add(new Fullbright());
@@ -560,9 +572,12 @@ public class Modules extends System<Modules> {
         add(new LightOverlay());
         add(new LogoutSpots());
         add(new Marker());
+        add(new MobGearESP());
         add(new Nametags());
         add(new NoRender());
+        add(new PlaceRender());
         add(new PopChams());
+        add(new SkeletonESP());
         add(new SoundESP());
         add(new StorageESP());
         add(new TimeChanger());
@@ -578,24 +593,30 @@ public class Modules extends System<Modules> {
     }
 
     private void initWorld() {
+        add(new ActivatedSpawnerDetector());
         add(new Ambience());
         add(new AutoBreed());
         add(new AutoBrewer());
+        add(new AutoFarm());
         add(new AutoMount());
         add(new AutoNametag());
         add(new AutoShearer());
         add(new AutoSign());
         add(new AutoSmelter());
+        add(new BaseFinder());
         add(new BuildHeight());
         add(new Collisions());
         add(new EChestFarmer());
         add(new EndermanLook());
         add(new Flamethrower());
+        add(new GhostBlockFixer());
         add(new HighwayBuilder());
         add(new LiquidFiller());
+        add(new NewerNewChunks());
         add(new NoGhostBlocks());
         add(new Nuker());
         add(new PacketMine());
+        add(new SafeMine());
         add(new StashFinder());
         add(new SpawnProofer());
         add(new Timer());
@@ -610,19 +631,23 @@ public class Modules extends System<Modules> {
     private void initMisc() {
         add(new AntiPacketKick());
         add(new AutoEZ());
+        add(new AutoLeave());
         add(new AutoReconnect());
         add(new AutoTpAccept());
         add(new BetterBeacons());
         add(new BetterChat());
         add(new BookBot());
         add(new ChestStealer());
+        add(new CoordinateProtector());
         add(new DiscordPresence());
+        add(new GamemodeNotifier());
         add(new InventoryTweaks());
         add(new MessageAura());
         add(new Notebot());
         add(new Notifier());
         add(new PacketCanceller());
         add(new PacketLogger());
+        add(new PlayerAlarms());
         add(new ServerSpoof());
         add(new SoundBlocker());
         add(new Spam());
