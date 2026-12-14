@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "psychic.mixin.baritone",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "psychic.MixinPlugin",
+  "client": [
+    "ComeCommandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

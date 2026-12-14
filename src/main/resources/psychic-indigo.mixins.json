@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "package": "psychic.mixin.indigo",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "psychic.MixinPlugin",
+  "client": [
+    "AltModelBlockRendererImplMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

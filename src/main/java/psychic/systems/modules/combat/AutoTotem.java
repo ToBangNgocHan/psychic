@@ -1,0 +1,180 @@
+/*
+ * This file is part of the Meteor Client distribution (https://github.com/MeteorDevelopment/meteor-client).
+ * Copyright (c) Meteor Development.
+ */
+
+package psychic.systems.modules.combat;
+
+import psychic.events.packets.PacketEvent;
+import psychic.events.world.TickEvent;
+import psychic.settings.*;
+import psychic.systems.modules.Categories;
+import psychic.systems.modules.Module;
+import psychic.utils.player.FindItemResult;
+import psychic.utils.player.InvUtils;
+import psychic.utils.player.PlayerUtils;
+import psychic.utils.render.NotificationManager;
+import meteordevelopment.orbit.EventHandler;
+import meteordevelopment.orbit.EventPriority;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
+
+public class AutoTotem extends Module {
+    private final SettingGroup sgGeneral = settings.getDefaultGroup();
+
+    private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
+        .name("mode")
+        .description("Determines when to hold a totem, strict will always hold.")
+        .defaultValue(Mode.Smart)
+        .build()
+    );
+
+    private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
+        .name("delay")
+        .description("The ticks between slot movements.")
+        .defaultValue(0)
+        .min(0)
+        .build()
+    );
+
+    private final Setting<Integer> health = sgGeneral.add(new IntSetting.Builder()
+        .name("health")
+        .description("The health to hold a totem at.")
+        .defaultValue(10)
+        .range(0, 36)
+        .sliderMax(36)
+        .visible(() -> mode.get() == Mode.Smart)
+        .build()
+    );
+
+    private final Setting<Boolean> elytra = sgGeneral.add(new BoolSetting.Builder()
+        .name("elytra")
+        .description("Will always hold a totem when flying with elytra.")
+        .defaultValue(true)
+        .visible(() -> mode.get() == Mode.Smart)
+        .build()
+    );
+
+    private final Setting<Boolean> fall = sgGeneral.add(new BoolSetting.Builder()
+        .name("fall")
+        .description("Will hold a totem when fall damage could kill you.")
+        .defaultValue(true)
+        .visible(() -> mode.get() == Mode.Smart)
+        .build()
+    );
+
+    private final Setting<Boolean> explosion = sgGeneral.add(new BoolSetting.Builder()
+        .name("explosion")
+        .description("Will hold a totem when explosion damage could kill you.")
+        .defaultValue(true)
+        .visible(() -> mode.get() == Mode.Smart)
+        .build()
+    );
+
+    private final Setting<Boolean> instantRefill = sgGeneral.add(new BoolSetting.Builder()
+        .name("instant-refill")
+        .description("Immediately moves a new totem to your offhand when a totem pop packet is received.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> rightClickGapple = sgGeneral.add(new BoolSetting.Builder()
+        .name("right-click-gapple")
+        .description("Temporarily equips a golden apple in offhand when holding a sword/axe and right-clicking at safe HP.")
+        .defaultValue(false)
+        .visible(() -> mode.get() == Mode.Smart)
+        .build()
+    );
+
+    private final Setting<Integer> lowTotemAlert = sgGeneral.add(new IntSetting.Builder()
+        .name("low-totem-alert")
+        .description("Triggers a warning toast when remaining totems drop to or below this count (0 to disable).")
+        .defaultValue(2)
+        .range(0, 10)
+        .sliderRange(0, 6)
+        .build()
+    );
+
+    public boolean locked;
+    private int totems, ticks;
+    private int lastWarnedCount = -1;
+
+    public AutoTotem() {
+        super(Categories.Combat, "auto-totem", "Automatically equips a totem in your offhand.");
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    private void onTick(TickEvent.Pre event) {
+        FindItemResult result = InvUtils.find(Items.TOTEM_OF_UNDYING);
+        totems = result.count();
+
+        if (totems <= 0) locked = false;
+        else if (ticks >= delay.get()) {
+            boolean low = mc.player.getHealth() + mc.player.getAbsorptionAmount() - PlayerUtils.possibleHealthReductions(explosion.get(), fall.get()) <= health.get();
+            boolean ely = elytra.get() && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA && mc.player.isFallFlying();
+
+            locked = mode.get() == Mode.Strict || (mode.get() == Mode.Smart && (low || ely));
+
+            if (locked && mc.player.getOffhandItem().getItem() != Items.TOTEM_OF_UNDYING) {
+                InvUtils.move().from(result.slot()).toOffhand();
+            } else if (!locked && rightClickGapple.get() && mc.options.keyUse.isDown()
+                && (mc.player.getMainHandItem().is(ItemTags.SWORDS) || mc.player.getMainHandItem().is(ItemTags.AXES))
+                && mc.player.getOffhandItem().getItem() != Items.ENCHANTED_GOLDEN_APPLE
+                && mc.player.getOffhandItem().getItem() != Items.GOLDEN_APPLE) {
+                FindItemResult gapple = InvUtils.find(Items.ENCHANTED_GOLDEN_APPLE);
+                if (!gapple.found()) gapple = InvUtils.find(Items.GOLDEN_APPLE);
+                if (gapple.found()) InvUtils.move().from(gapple.slot()).toOffhand();
+            }
+
+            if (lowTotemAlert.get() > 0 && totems <= lowTotemAlert.get() && totems != lastWarnedCount) {
+                lastWarnedCount = totems;
+                NotificationManager.post("AutoTotem", "Low totems remaining: " + totems, NotificationManager.Type.WARNING, 3000L);
+            } else if (totems > lowTotemAlert.get()) {
+                lastWarnedCount = -1;
+            }
+
+            ticks = 0;
+            return;
+        }
+
+        ticks++;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    private void onReceivePacket(PacketEvent.Receive event) {
+        if (!(event.packet instanceof ClientboundEntityEventPacket p)) return;
+        if (p.getEventId() != EntityEvent.PROTECTED_FROM_DEATH) return;
+
+        Entity entity = p.getEntity(mc.level);
+        if (entity == null || !(entity.equals(mc.player))) return;
+
+        ticks = 0;
+        if (instantRefill.get()) {
+            mc.execute(() -> {
+                if (mc.player == null) return;
+                FindItemResult result = InvUtils.find(Items.TOTEM_OF_UNDYING);
+                if (result.found() && mc.player.getOffhandItem().getItem() != Items.TOTEM_OF_UNDYING) {
+                    InvUtils.move().from(result.slot()).toOffhand();
+                }
+            });
+        }
+    }
+
+    public boolean isLocked() {
+        return isActive() && locked;
+    }
+
+    @Override
+    public String getInfoString() {
+        return String.valueOf(totems);
+    }
+
+    public enum Mode {
+        Smart,
+        Strict
+    }
+}
