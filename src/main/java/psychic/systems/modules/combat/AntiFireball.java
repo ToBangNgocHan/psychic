@@ -61,7 +61,7 @@ public class AntiFireball extends Module {
     private int cooldown;
 
     public AntiFireball() {
-        super(Categories.Combat, "anti-fireball", "Automatically deflects incoming fireballs (LiquidBounce style).");
+        super(Categories.Combat, "fireball", "Automatically deflects incoming fireballs (LiquidBounce style).", "anti-fireball");
     }
 
     @Override

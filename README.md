@@ -19,28 +19,28 @@
 ### 🧠 Core Systems
 | System | Description |
 | :--- | :--- |
-| **`Rotations` *(LiquidBounce-style)*** | Global **GCD mouse-sensitivity quantization**, **Linear/Sigmoid** smooth rotation turn-speed curves, and **Strict/Silent Movement Correction** (rotates WASD inputs to match server yaw while keeping camera-relative movement). |
+| **`Rotations` *(LiquidBounce-style)*** | Global **GCD mouse-sensitivity quantization**, **Linear/Sigmoid** smooth rotation curves, **Smooth Return** back to camera, subtle **Micro-Noise**, and **Strict/Silent Movement Correction** (defaults tuned for closet play). |
 | **`ConfigManager` & AutoConfig** | Unified single `config.json` storage (with standalone `friends.json`), multi-source loading (profiles, local paths, URLs, clipboard), and **server-bound AutoConfig** (`*.domain.com`) on join. |
 | **`CombatTracker`** | Tracks active PvP targets, per-player totem pops, kills, deaths, K/D ratio, and killstreaks across modules and HUDs. |
 | **`NotificationManager`** | Event-driven toast notification queue for module toggles, kills, AutoConfig loads, and low-totem alerts. |
 
 ### ⚔️ Combat (27 modules)
-**`AimAssist` *(GCD, EaseOut/Sigmoid, SmartAim)***, `AnchorAura`, `AntiBot`, **`AntiFireball`**, `AutoArmor`, `AutoCity`, `AutoEXP`, `AutoLog`, **`AutoRod`**, `AutoTotem`, `AutoTrap`, `AutoWeapon`, **`Backtrack`**, `BedAura`, `BowAimbot`, `Burrow`, **`Criticals` *(Grim, NoGround, Packet, Jump)***, `CrystalAura`, `Hitboxes`, `HoleFiller`, **`KillAura` *(Raycast, HitSelect, FailSwing, AimJitter)***, `Offhand`, `SelfTrap`, `Surround`, `Teams`, **`TimerRange`**, `TriggerBot`
+`Aim`, `Anchor`, `Anti Bot`, `Armor`, `Aura`, `Backtrack`, `Beds`, `Bow Aim`, `Burrow`, `City`, `Crits`, `Crystal`, `Fireball`, `Hitbox`, `Hole Fill`, `Log`, `Offhand`, `Rod`, `Self Trap`, `Surround`, `Teams`, `Timer Range`, `Totem`, `Trap`, `Trigger`, `Weapon`, `Xp`
 
 ### 🏃 Movement (23 modules)
-`AntiVoid`, `AutoWalk`, `Blink`, `BoatFly`, `ClickTP`, `ElytraBoost`, `ElytraFly`, `EntitySpeed`, **`FakeLag`**, `FastClimb`, `Flight`, `GUIMove`, `Jesus`, **`NoFall` *(Blink, NoGround, Packet, Place)***, `NoSlow`, `SafeWalk`, **`Scaffold` *(Eagle, SameY, Telly, SprintMode)***, `Sneak`, **`Speed` *(GrimCollide, LegitHop, Strafe, Vanilla)***, `Spider`, `Sprint`, `Step`, **`Velocity` *(AttackReduce, Delay, Chance)***
+`Anti Void`, `Blink`, `Boat Fly`, `Click Tp`, `Climb`, `E Boost`, `Elytra`, `Fake Lag`, `Fly`, `Gui Move`, `Jesus`, `Mount`, `No Fall`, `No Slow`, `Safe Walk`, `Scaffold`, `Sneak`, `Speed`, `Spider`, `Sprint`, `Step`, `Velocity`, `Walk`
 
 ### 🛠️ Player (21 modules)
-`AirPlace`, `AntiAFK`, `AntiHunger`, **`AutoClicker` *(Gaussian/Butterfly CPS)***, `AutoEat`, `AutoFish`, `AutoGap`, `AutoMend`, `AutoReplenish`, `AutoRespawn`, `AutoTool`, `ChestSwap`, `FakePlayer`, `FastUse`, **`InventoryCleaner`**, `MiddleClickExtra`, `NameProtect`, `NoRotate`, `Portals`, `Reach`, `SpeedMine`
+`Air Place`, `Anti Afk`, `Chest Swap`, `Clicker`, `Eat`, `Fake Player`, `Fast Use`, `Fish`, `Gap`, `Inv Clean`, `Mend`, `Mid Click`, `Nick`, `No Hunger`, `No Rotate`, `Portals`, `Reach`, `Refill`, `Respawn`, `Speed Mine`, `Tool`
 
 ### 🎨 Render (24 modules)
-`BetterTab`, `BetterTooltips`, `BlockESP`, `BlockSelection`, `Breadcrumbs`, `BreakIndicators`, `CameraTweaks`, `Chams`, `ESP`, `Freecam`, `FreeLook`, `Fullbright`, `HandView`, `HoleESP`, `LogoutSpots`, `Nametags`, `NoRender`, `StorageESP`, `TimeChanger`, `Tracers`, `Trajectories`, `WeatherChanger`, `Xray`, `Zoom`
+`Block Esp`, `Break Esp`, `Bright`, `Camera`, `Chams`, `Esp`, `Free Look`, `Freecam`, `Hand View`, `Hole Esp`, `Logouts`, `Nametags`, `No Render`, `Selection`, `Storage`, `Tab`, `Time`, `Tooltips`, `Tracers`, `Trails`, `Trajectories`, `Weather`, `Xray`, `Zoom`
 
 ### 🌍 World (11 modules)
-`Ambience`, `AutoFarm`, `AutoSign`, `BuildHeight`, `Collisions`, `NoGhostBlocks`, `Nuker`, `PacketMine`, `StashFinder`, `Timer`, `VeinMiner`
+`Ambience`, `Collisions`, `Farm`, `Height`, `No Ghost`, `Nuker`, `Packet Mine`, `Sign`, `Stashes`, `Timer`, `Vein Mine`
 
 ### 🧩 Misc (11 modules)
-`AntiPacketKick`, `AutoEZ`, `AutoReconnect`, `AutoTpAccept`, `BetterChat`, **`ChestStealer` *(TitleCheck, Nearest/Random, SkipTrash)***, `InventoryTweaks`, `Notifier`, `PacketCanceller`, `ServerSpoof`, `Spam`
+`Anti Kick`, `Auto Ez`, `Chat`, `Inv Tweaks`, `No Packet`, `Notifier`, `Reconnect`, `Spam`, `Spoof`, `Stealer`, `Tp Accept`
 
 ### 📊 HUD Elements (13 elements)
 **`ActiveModulesHud` *(Wave Gradient, Slide Animation, Accent Bar)***, `ArmorHud`, `CombatHud`, `CompassHud`, `HoleHud`, `InventoryHud`, `ItemHud`, `LagNotifierHud`, `MeteorTextHud`, `NotificationsHud`, `PotionTimersHud`, `TargetHud`, `WatermarkHud`
@@ -61,6 +61,7 @@ All client settings (`config`, `modules`, `hud`, `gui`) are stored in a **single
 Load or save configs from any source using `.config` (or the **Config** tab in GUI):
 - `.config save [name]` — Save to `config.json` or `configs/<name>.json`
 - `.config load <profile | file-path | https://url | clipboard>` — Load config from profile, local file, remote URL, or clipboard
+- `.config legit` — Apply one-click **Legit / Closet** preset across all core modules (also available as **Legit Preset** in the Config tab)
 - `.config copy` / `.config paste` — Copy or paste unified config JSON via clipboard
 - `.config bind [server] <profile | url>` / `.config unbind [server]` / `.config bindings` — Auto-load bound configs when joining matching servers (supports wildcards like `*.hypixel.net`)
 - `.config list` / `.config delete <name>` / `.config path`

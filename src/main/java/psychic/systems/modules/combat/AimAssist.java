@@ -145,7 +145,7 @@ public class AimAssist extends Module {
     private Entity target;
 
     public AimAssist() {
-        super(Categories.Combat, "aim-assist", "Smoothly assists your camera aim toward nearby targets (LiquidBounce style).");
+        super(Categories.Combat, "aim", "Smoothly assists your camera aim toward nearby targets (LiquidBounce style).", "aim-assist");
     }
 
     @EventHandler

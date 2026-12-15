@@ -78,7 +78,7 @@ public class BreakIndicators extends Module {
     private final Color cLines = new Color();
 
     public BreakIndicators() {
-        super(Categories.Render, "break-indicators", "Renders the progress of a block being broken.");
+        super(Categories.Render, "break-esp", "Renders the progress of a block being broken.", "break-indicators");
     }
 
     @EventHandler

@@ -601,7 +601,7 @@ public class CrystalAura extends Module {
     private double renderDamage;
 
     public CrystalAura() {
-        super(Categories.Combat, "crystal-aura", "Automatically places and attacks crystals.");
+        super(Categories.Combat, "crystal", "Automatically places and attacks crystals.", "crystal-aura");
     }
 
     @Override

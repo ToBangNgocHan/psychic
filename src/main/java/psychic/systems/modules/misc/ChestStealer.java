@@ -135,7 +135,7 @@ public class ChestStealer extends Module {
     private long emptySince;
 
     public ChestStealer() {
-        super(Categories.Misc, "chest-stealer", "Automatically loots items from chests with LiquidBounce-style menu detection and human timing.");
+        super(Categories.Misc, "stealer", "Automatically loots items from chests with LiquidBounce-style menu detection and human timing.", "chest-stealer");
     }
 
     @Override

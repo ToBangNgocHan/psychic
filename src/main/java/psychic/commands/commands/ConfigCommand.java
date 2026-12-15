@@ -124,6 +124,13 @@ public class ConfigCommand extends Command {
             return SINGLE_SUCCESS;
         }));
 
+        // .config legit (one-click closet/legit tuning preset)
+        builder.then(literal("legit").executes(_ -> {
+            ConfigManager.applyLegitPreset();
+            info("Applied (highlight)Legit / Closet(default) preset across core modules and saved (highlight)config.json(default).");
+            return SINGLE_SUCCESS;
+        }));
+
         // .config path
         builder.then(literal("path").executes(_ -> {
             info("Config: (highlight)%s(default)", ConfigManager.CONFIG_FILE.getAbsolutePath());

@@ -42,7 +42,7 @@ public class EntitySpeed extends Module {
     );
 
     public EntitySpeed() {
-        super(Categories.Movement, "entity-speed", "Controls horizontal movement speed while riding entities.");
+        super(Categories.Movement, "mount", "Controls horizontal movement speed while riding entities.", "entity-speed");
     }
 
     @EventHandler

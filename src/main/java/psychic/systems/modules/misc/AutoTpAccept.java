@@ -53,7 +53,7 @@ public class AutoTpAccept extends Module {
     private long lastAcceptTime;
 
     public AutoTpAccept() {
-        super(Categories.Misc, "auto-tp-accept", "Automatically accepts incoming /tpa teleport requests.");
+        super(Categories.Misc, "tp-accept", "Automatically accepts incoming /tpa teleport requests.", "auto-tp-accept");
     }
 
     @EventHandler

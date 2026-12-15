@@ -38,7 +38,7 @@ public class WeatherChanger extends Module {
     private float oldRainLevel;
 
     public WeatherChanger() {
-        super(Categories.Render, "weather-changer", "Allows you to override the world's current weather.");
+        super(Categories.Render, "weather", "Allows you to override the world's current weather.", "weather-changer");
     }
 
     @Override

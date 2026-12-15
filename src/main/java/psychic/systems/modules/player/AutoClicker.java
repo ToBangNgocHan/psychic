@@ -124,7 +124,7 @@ public class AutoClicker extends Module {
     private long nextRightClickMs;
 
     public AutoClicker() {
-        super(Categories.Player, "auto-clicker", "Automatically clicks with humanized CPS curves.");
+        super(Categories.Player, "clicker", "Automatically clicks with humanized CPS curves.", "auto-clicker");
     }
 
     @Override

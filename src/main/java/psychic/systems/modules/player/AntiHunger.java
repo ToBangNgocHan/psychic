@@ -37,7 +37,7 @@ public class AntiHunger extends Module {
     private boolean lastOnGround, ignorePacket;
 
     public AntiHunger() {
-        super(Categories.Player, "anti-hunger", "Reduces (does NOT remove) hunger consumption.");
+        super(Categories.Player, "no-hunger", "Reduces (does NOT remove) hunger consumption.", "anti-hunger");
     }
 
     @Override

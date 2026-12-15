@@ -131,7 +131,7 @@ public class AutoGap extends Module {
     private final List<Class<? extends Module>> wasAura = new ReferenceArrayList<>();
 
     public AutoGap() {
-        super(Categories.Player, "auto-gap", "Automatically eats Gaps or E-Gaps.");
+        super(Categories.Player, "gap", "Automatically eats Gaps or E-Gaps.", "auto-gap");
     }
 
     @Override

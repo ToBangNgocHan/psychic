@@ -83,7 +83,7 @@ public class AutoReplenish extends Module {
     private int tickDelayLeft;
 
     public AutoReplenish() {
-        super(Categories.Player, "auto-replenish", "Automatically refills items in your hotbar, main hand, or offhand.");
+        super(Categories.Player, "refill", "Automatically refills items in your hotbar, main hand, or offhand.", "auto-replenish");
     }
 
     @Override

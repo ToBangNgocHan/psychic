@@ -39,9 +39,41 @@ public class TriggerBot extends Module {
     private final Setting<Double> range = sgGeneral.add(new DoubleSetting.Builder()
         .name("range")
         .description("Maximum attack distance.")
-        .defaultValue(3.5)
+        .defaultValue(3.05)
         .min(1.0)
         .sliderMax(6.0)
+        .build()
+    );
+
+    private final Setting<Boolean> onlyWhileClicking = sgGeneral.add(new BoolSetting.Builder()
+        .name("only-while-clicking")
+        .description("Only triggers while holding the attack button.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> pauseInScreens = sgGeneral.add(new BoolSetting.Builder()
+        .name("pause-in-screens")
+        .description("Does not attack while an inventory or screen is open.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> reactionDelayMs = sgGeneral.add(new IntSetting.Builder()
+        .name("reaction-delay-ms")
+        .description("Human reaction latency (ms) after crosshair first lands on a target before attacking.")
+        .defaultValue(65)
+        .range(0, 250)
+        .sliderRange(0, 180)
+        .build()
+    );
+
+    private final Setting<Integer> hitChance = sgGeneral.add(new IntSetting.Builder()
+        .name("hit-chance")
+        .description("Probability (%) of landing the attack instead of missing naturally.")
+        .defaultValue(95)
+        .range(1, 100)
+        .sliderRange(50, 100)
         .build()
     );
 
@@ -105,24 +137,49 @@ public class TriggerBot extends Module {
     );
 
     private int delayTicks;
+    private int lastTargetId = -1;
+    private long targetAcquiredAt;
 
     public TriggerBot() {
-        super(Categories.Combat, "trigger-bot", "Automatically attacks entities when your crosshair is over them.");
+        super(Categories.Combat, "trigger", "Automatically attacks entities when your crosshair is over them.", "trigger-bot");
     }
 
     @Override
     public void onActivate() {
         delayTicks = 0;
+        lastTargetId = -1;
+        targetAcquiredAt = 0;
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (pauseInScreens.get() && mc.gui.screen() != null) return;
+        if (onlyWhileClicking.get() && !mc.options.keyAttack.isDown()) {
+            lastTargetId = -1;
+            return;
+        }
         if (pauseOnUse.get() && mc.player.isUsingItem()) return;
 
-        if (!(mc.hitResult instanceof EntityHitResult hitResult)) return;
+        if (!(mc.hitResult instanceof EntityHitResult hitResult)) {
+            lastTargetId = -1;
+            return;
+        }
         Entity target = hitResult.getEntity();
-        if (!isValidTarget(target)) return;
+        if (!isValidTarget(target)) {
+            lastTargetId = -1;
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (target.getId() != lastTargetId) {
+            lastTargetId = target.getId();
+            int base = reactionDelayMs.get();
+            long jitter = base > 0 ? ThreadLocalRandom.current().nextInt(base / 2 + 1) : 0;
+            targetAcquiredAt = now + base + jitter;
+        }
+
+        if (now < targetAcquiredAt) return;
 
         if (smartCrit.get() && autoJump.get() && mc.player.onGround() && !mc.options.keyJump.isDown()) {
             mc.player.jumpFromGround();
@@ -136,7 +193,9 @@ public class TriggerBot extends Module {
         if (mc.player.getAttackStrengthScale(0.5f) < cooldownThreshold.get()) return;
         if (!canAttackCrit()) return;
 
-        mc.gameMode.attack(mc.player, target);
+        if (hitChance.get() >= 100 || ThreadLocalRandom.current().nextInt(100) < hitChance.get()) {
+            mc.gameMode.attack(mc.player, target);
+        }
         mc.player.swing(InteractionHand.MAIN_HAND);
 
         int min = Math.min(minDelay.get(), maxDelay.get());
@@ -150,6 +209,7 @@ public class TriggerBot extends Module {
         if (entity instanceof LivingEntity living && (living.isDeadOrDying() || living.getHealth() <= 0)) return false;
         if (entity instanceof Player player) {
             if (!Friends.get().shouldAttack(player)) return false;
+            if (Teams.isTeammate(player)) return false;
             if (AntiBot.isBot(player)) return false;
         }
         return mc.player.distanceTo(entity) <= range.get();

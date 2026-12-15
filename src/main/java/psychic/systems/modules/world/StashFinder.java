@@ -200,7 +200,7 @@ public class StashFinder extends Module {
     public List<Chunk> chunks = new ArrayList<>();
 
     public StashFinder() {
-        super(Categories.World, "stash-finder", "Searches loaded chunks for storage blocks. Saves to <your minecraft folder>/psychic");
+        super(Categories.World, "stashes", "Searches loaded chunks for storage blocks. Saves to <your minecraft folder>/psychic", "stash-finder");
     }
 
     @Override

@@ -22,6 +22,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
+import psychic.utils.player.PlayerUtils;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 public class AutoTotem extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -78,7 +81,31 @@ public class AutoTotem extends Module {
     private final Setting<Boolean> instantRefill = sgGeneral.add(new BoolSetting.Builder()
         .name("instant-refill")
         .description("Immediately moves a new totem to your offhand when a totem pop packet is received.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Integer> legitRefillDelayMs = sgGeneral.add(new IntSetting.Builder()
+        .name("refill-delay-ms")
+        .description("Humanized reaction delay (ms) after a totem pops before swapping a new totem.")
+        .defaultValue(90)
+        .range(0, 400)
+        .sliderRange(0, 250)
+        .visible(() -> !instantRefill.get())
+        .build()
+    );
+
+    private final Setting<Boolean> hotbarFirst = sgGeneral.add(new BoolSetting.Builder()
+        .name("hotbar-first")
+        .description("Prioritizes totems in your hotbar before moving from inner inventory.")
         .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> onlyWhenStill = sgGeneral.add(new BoolSetting.Builder()
+        .name("only-when-still")
+        .description("Only moves totems from inner inventory when stationary (anti-cheat safe).")
+        .defaultValue(false)
         .build()
     );
 
@@ -102,25 +129,31 @@ public class AutoTotem extends Module {
     public boolean locked;
     private int totems, ticks;
     private int lastWarnedCount = -1;
+    private long refillBlockedUntil;
 
     public AutoTotem() {
-        super(Categories.Combat, "auto-totem", "Automatically equips a totem in your offhand.");
+        super(Categories.Combat, "totem", "Automatically equips a totem in your offhand.", "auto-totem");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onTick(TickEvent.Pre event) {
-        FindItemResult result = InvUtils.find(Items.TOTEM_OF_UNDYING);
-        totems = result.count();
+        FindItemResult hotbarTotem = hotbarFirst.get() ? InvUtils.findInHotbar(Items.TOTEM_OF_UNDYING) : new FindItemResult(-1, 0);
+        FindItemResult allTotems = InvUtils.find(Items.TOTEM_OF_UNDYING);
+        FindItemResult result = hotbarTotem.found() ? hotbarTotem : allTotems;
+        totems = allTotems.count();
 
         if (totems <= 0) locked = false;
-        else if (ticks >= delay.get()) {
+        else if (ticks >= delay.get() && System.currentTimeMillis() >= refillBlockedUntil) {
             boolean low = mc.player.getHealth() + mc.player.getAbsorptionAmount() - PlayerUtils.possibleHealthReductions(explosion.get(), fall.get()) <= health.get();
             boolean ely = elytra.get() && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA && mc.player.isFallFlying();
 
             locked = mode.get() == Mode.Strict || (mode.get() == Mode.Smart && (low || ely));
 
             if (locked && mc.player.getOffhandItem().getItem() != Items.TOTEM_OF_UNDYING) {
-                InvUtils.move().from(result.slot()).toOffhand();
+                boolean fromInnerInventory = !result.isHotbar() && !result.isOffhand();
+                if (!onlyWhenStill.get() || !fromInnerInventory || !PlayerUtils.isMoving()) {
+                    InvUtils.move().from(result.slot()).toOffhand();
+                }
             } else if (!locked && rightClickGapple.get() && mc.options.keyUse.isDown()
                 && (mc.player.getMainHandItem().is(ItemTags.SWORDS) || mc.player.getMainHandItem().is(ItemTags.AXES))
                 && mc.player.getOffhandItem().getItem() != Items.ENCHANTED_GOLDEN_APPLE
@@ -156,11 +189,16 @@ public class AutoTotem extends Module {
         if (instantRefill.get()) {
             mc.execute(() -> {
                 if (mc.player == null) return;
-                FindItemResult result = InvUtils.find(Items.TOTEM_OF_UNDYING);
+                FindItemResult result = hotbarFirst.get() ? InvUtils.findInHotbar(Items.TOTEM_OF_UNDYING) : new FindItemResult(-1, 0);
+                if (!result.found()) result = InvUtils.find(Items.TOTEM_OF_UNDYING);
                 if (result.found() && mc.player.getOffhandItem().getItem() != Items.TOTEM_OF_UNDYING) {
                     InvUtils.move().from(result.slot()).toOffhand();
                 }
             });
+        } else if (legitRefillDelayMs.get() > 0) {
+            int base = legitRefillDelayMs.get();
+            long jitter = ThreadLocalRandom.current().nextInt(base / 2 + 1);
+            refillBlockedUntil = System.currentTimeMillis() + base + jitter;
         }
     }
 

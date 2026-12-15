@@ -76,7 +76,7 @@ public class ServerSpoof extends Module {
     public boolean silentAcceptResourcePack = false;
 
     public ServerSpoof() {
-        super(Categories.Misc, "server-spoof", "Spoof client brand, resource pack and channels.");
+        super(Categories.Misc, "spoof", "Spoof client brand, resource pack and channels.", "server-spoof");
 
         runInMainMenu = true;
     }

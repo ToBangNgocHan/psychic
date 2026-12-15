@@ -69,7 +69,7 @@ public class Criticals extends Module {
     private boolean waitingForPeak;
 
     public Criticals() {
-        super(Categories.Combat, "criticals", "Performs critical attacks when you hit your target.");
+        super(Categories.Combat, "crits", "Performs critical attacks when you hit your target.", "criticals");
     }
 
     @Override

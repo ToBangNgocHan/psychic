@@ -40,7 +40,7 @@ public class NameProtect extends Module {
     private String username = "If you see this, something is wrong.";
 
     public NameProtect() {
-        super(Categories.Player, "name-protect", "Hide player names and skins.");
+        super(Categories.Player, "nick", "Hide player names and skins.", "name-protect");
     }
 
     @Override

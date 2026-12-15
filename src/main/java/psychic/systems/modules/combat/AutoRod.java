@@ -82,7 +82,7 @@ public class AutoRod extends Module {
     private boolean castActive;
 
     public AutoRod() {
-        super(Categories.Combat, "auto-rod", "Automatically casts and retracts a fishing rod to start PvP combos (LiquidBounce style).");
+        super(Categories.Combat, "rod", "Automatically casts and retracts a fishing rod to start PvP combos (LiquidBounce style).", "auto-rod");
     }
 
     @Override

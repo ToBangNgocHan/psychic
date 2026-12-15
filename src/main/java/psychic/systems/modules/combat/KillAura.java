@@ -97,7 +97,7 @@ public class KillAura extends Module {
     private final Setting<Double> aimJitter = sgGeneral.add(new DoubleSetting.Builder()
         .name("aim-jitter")
         .description("Subtle randomized aim offset in degrees (quantized by GCD fix) for legit-looking rotations.")
-        .defaultValue(0.0)
+        .defaultValue(0.35)
         .range(0.0, 3.0)
         .sliderRange(0.0, 2.5)
         .visible(() -> rotation.get() != RotationMode.None)
@@ -107,7 +107,7 @@ public class KillAura extends Module {
     private final Setting<Boolean> raycast = sgGeneral.add(new BoolSetting.Builder()
         .name("raycast")
         .description("Only attacks when your server rotation ray intersects the target's hitbox (LiquidBounce style).")
-        .defaultValue(false)
+        .defaultValue(true)
         .visible(() -> rotation.get() != RotationMode.None)
         .build()
     );
@@ -218,6 +218,22 @@ public class KillAura extends Module {
         .build()
     );
 
+    private final Setting<Boolean> pauseInScreens = sgGeneral.add(new BoolSetting.Builder()
+        .name("pause-in-screens")
+        .description("Does not attack while an inventory, chest, or chat screen is open.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> hitChance = sgGeneral.add(new IntSetting.Builder()
+        .name("hit-chance")
+        .description("Probability (%) of landing a hit vs swinging naturally (humanized miss rate).")
+        .defaultValue(95)
+        .range(1, 100)
+        .sliderRange(50, 100)
+        .build()
+    );
+
     // Targeting
 
     private final Setting<Set<EntityType<?>>> entities = sgTargeting.add(new EntityTypeListSetting.Builder()
@@ -248,7 +264,7 @@ public class KillAura extends Module {
     private final Setting<Double> range = sgTargeting.add(new DoubleSetting.Builder()
         .name("range")
         .description("The maximum range the entity can be to attack it.")
-        .defaultValue(4.5)
+        .defaultValue(3.1)
         .min(0)
         .sliderMax(6)
         .build()
@@ -257,9 +273,18 @@ public class KillAura extends Module {
     private final Setting<Double> wallsRange = sgTargeting.add(new DoubleSetting.Builder()
         .name("walls-range")
         .description("The maximum range the entity can be attacked through walls.")
-        .defaultValue(3.5)
+        .defaultValue(0.0)
         .min(0)
         .sliderMax(6)
+        .build()
+    );
+
+    private final Setting<Double> fov = sgTargeting.add(new DoubleSetting.Builder()
+        .name("fov")
+        .description("Horizontal view cone in degrees within which targets are engaged (360 = all around).")
+        .defaultValue(160.0)
+        .range(15.0, 360.0)
+        .sliderRange(30.0, 360.0)
         .build()
     );
 
@@ -354,14 +379,23 @@ public class KillAura extends Module {
         .build()
     );
 
+    private final Setting<Integer> delayJitter = sgTiming.add(new IntSetting.Builder()
+        .name("delay-jitter")
+        .description("Extra randomized tick variance (0..N) added between attacks for human-like timing.")
+        .defaultValue(1)
+        .range(0, 6)
+        .sliderRange(0, 5)
+        .build()
+    );
+
     private final static Set<Item> FILTER = Set.of(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SHOVEL, Items.DIAMOND_HOE, Items.MACE, Items.DIAMOND_SPEAR, Items.TRIDENT);
     private final List<Entity> targets = new ArrayList<>();
-    private int switchTimer, hitTimer;
+    private int switchTimer, hitTimer, jitterTimer;
     public boolean attacking, swapped;
     public static int previousSlot;
 
     public KillAura() {
-        super(Categories.Combat, "kill-aura", "Attacks specified entities around you.");
+        super(Categories.Combat, "aura", "Attacks specified entities around you.", "kill-aura");
     }
 
     @Override
@@ -379,6 +413,10 @@ public class KillAura extends Module {
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (!mc.player.isAlive() || PlayerUtils.getGameMode() == GameType.SPECTATOR) {
+            stopAttacking();
+            return;
+        }
+        if (pauseInScreens.get() && mc.gui.screen() != null) {
             stopAttacking();
             return;
         }
@@ -500,8 +538,12 @@ public class KillAura extends Module {
         )) return false;
 
         if (!entities.get().contains(entity.getType())) return false;
+        if (fov.get() < 360.0) {
+            double yawDiff = Math.abs(Mth.wrapDegrees((float) (Rotations.getYaw(entity) - mc.player.getYRot())));
+            if (yawDiff > fov.get() / 2.0) return false;
+        }
         if (ignoreNamed.get() && entity.hasCustomName()) return false;
-        if (!PlayerUtils.canSeeEntity(entity) && !PlayerUtils.isWithin(entity, wallsRange.get())) return false;
+        if (!PlayerUtils.canSeeEntity(entity) && (wallsRange.get() <= 0.0 || !PlayerUtils.isWithin(entity, wallsRange.get()))) return false;
         if (ignoreTamed.get()) {
             if (entity instanceof OwnableEntity tameable
                 && tameable.getOwner() != null
@@ -548,27 +590,44 @@ public class KillAura extends Module {
             if (hitTimer < delay) {
                 hitTimer++;
                 return false;
-            } else return true;
-        } else return mc.player.getAttackStrengthScale(delay) >= 1;
+            }
+        } else if (mc.player.getAttackStrengthScale(delay) < 1) {
+            return false;
+        }
+
+        if (jitterTimer > 0) {
+            jitterTimer--;
+            return false;
+        }
+        return true;
     }
 
     private void attack(Entity target) {
         if (rotation.get() == RotationMode.OnHit)
             rotateToTarget(target);
 
-        boolean resetSprint = sprintReset.get() && mc.player.isSprinting() && mc.getConnection() != null;
-        if (resetSprint) {
-            mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
-        }
+        boolean landHit = hitChance.get() >= 100 || ThreadLocalRandom.current().nextInt(100) < hitChance.get();
 
-        mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        if (landHit) {
+            boolean resetSprint = sprintReset.get() && mc.player.isSprinting() && mc.getConnection() != null;
+            if (resetSprint) {
+                mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+            }
 
-        if (resetSprint) {
-            mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
+            mc.gameMode.attack(mc.player, target);
+            mc.player.swing(InteractionHand.MAIN_HAND);
+
+            if (resetSprint) {
+                mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
+            }
+        } else {
+            // Organic whiff swing
+            mc.player.swing(InteractionHand.MAIN_HAND);
         }
 
         hitTimer = 0;
+        int maxJitter = delayJitter.get();
+        jitterTimer = maxJitter > 0 ? ThreadLocalRandom.current().nextInt(maxJitter + 1) : 0;
     }
 
     private void rotateToTarget(Entity target) {

@@ -77,7 +77,7 @@ public class AutoFarm extends Module {
     );
 
     public AutoFarm() {
-        super(Categories.World, "auto-farm", "Automatically harvests mature crops and replants seeds on farmland and soul sand.");
+        super(Categories.World, "farm", "Automatically harvests mature crops and replants seeds on farmland and soul sand.", "auto-farm");
     }
 
     @EventHandler

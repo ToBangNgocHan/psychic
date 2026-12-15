@@ -255,7 +255,7 @@ public class AnchorAura extends Module {
     private Player target;
 
     public AnchorAura() {
-        super(Categories.Combat, "anchor-aura", "Automatically places and breaks Respawn Anchors to harm entities.");
+        super(Categories.Combat, "anchor", "Automatically places and breaks Respawn Anchors to harm entities.", "anchor-aura");
     }
 
     @Override

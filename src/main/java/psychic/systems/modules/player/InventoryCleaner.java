@@ -155,7 +155,7 @@ public class InventoryCleaner extends Module {
     private long nextActionTime;
 
     public InventoryCleaner() {
-        super(Categories.Player, "inventory-cleaner", "Automatically drops junk/inferior gear and sorts hotbar (LiquidBounce style).");
+        super(Categories.Player, "inv-clean", "Automatically drops junk/inferior gear and sorts hotbar (LiquidBounce style).", "inventory-cleaner");
     }
 
     @Override

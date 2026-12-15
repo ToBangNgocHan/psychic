@@ -58,6 +58,7 @@ public class Modules extends System<Modules> {
 
     private final Map<Class<? extends Module>, Module> moduleInstances = new Reference2ReferenceOpenHashMap<>();
     private final Map<String, Module> modulesByName = new Object2ObjectOpenHashMap<>();
+    private final Map<String, Module> modulesByAlias = new Object2ObjectOpenHashMap<>();
     private final Map<Category, List<Module>> groups = new Reference2ReferenceOpenHashMap<>();
 
     private final Set<Module> active = new ReferenceOpenHashSet<>();
@@ -128,7 +129,9 @@ public class Modules extends System<Modules> {
     @Nullable
     public Module get(String name) {
         if (name == null) return null;
-        return modulesByName.get(name.toLowerCase(Locale.ROOT));
+        String key = name.toLowerCase(Locale.ROOT);
+        Module module = modulesByName.get(key);
+        return module != null ? module : modulesByAlias.get(key);
     }
 
     public boolean isActive(Class<? extends Module> klass) {
@@ -412,6 +415,11 @@ public class Modules extends System<Modules> {
         // Add the module
         moduleInstances.put(module.getClass(), module);
         getGroup(module.category).add(module);
+
+        // Register aliases for backwards-compatible lookup (configs, commands, Starscript)
+        for (String alias : module.aliases) {
+            modulesByAlias.put(alias.toLowerCase(Locale.ROOT), module);
+        }
 
         // Register color settings for the module
         module.settings.registerColorSettings(module);

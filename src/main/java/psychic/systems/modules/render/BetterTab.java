@@ -80,7 +80,7 @@ public class BetterTab extends Module {
 
 
     public BetterTab() {
-        super(Categories.Render, "better-tab", "Various improvements to the tab list.");
+        super(Categories.Render, "tab", "Various improvements to the tab list.", "better-tab");
     }
 
     public Component getPlayerName(PlayerInfo playerListEntry) {

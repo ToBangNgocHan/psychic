@@ -64,7 +64,7 @@ public class ElytraBoost extends Module {
     private final Set<FireworkRocketEntity> fireworks = new ReferenceOpenHashSet<>();
 
     public ElytraBoost() {
-        super(Categories.Movement, "elytra-boost", "Boosts your elytra as if you used a firework.");
+        super(Categories.Movement, "e-boost", "Boosts your elytra as if you used a firework.", "elytra-boost");
     }
 
     @Override

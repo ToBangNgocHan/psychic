@@ -97,7 +97,7 @@ public class AutoFish extends Module {
     private double catchDelayLeft = 0.0;
 
     public AutoFish() {
-        super(Categories.Player, "auto-fish", "Automatically fishes for you.");
+        super(Categories.Player, "fish", "Automatically fishes for you.", "auto-fish");
     }
 
     @Override

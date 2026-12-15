@@ -58,7 +58,7 @@ public class AutoWalk extends Module {
     );
 
     public AutoWalk() {
-        super(Categories.Movement, "auto-walk", "Automatically walks forward.");
+        super(Categories.Movement, "walk", "Automatically walks forward.", "auto-walk");
     }
 
     @Override

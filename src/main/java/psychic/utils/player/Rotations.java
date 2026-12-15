@@ -20,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static psychic.Psychic.mc;
 
@@ -37,6 +38,7 @@ public class Rotations {
     private static Rotation lastRotation;
     private static int lastRotationTimer;
     private static boolean sentLastRotation;
+    private static boolean returningToCamera;
     public static boolean rotating = false;
 
     private Rotations() {
@@ -111,6 +113,13 @@ public class Rotations {
             }
         }
 
+        if (cfg != null && cfg.rotationNoise.get() > 0.0 && Math.hypot(deltaYaw, deltaPitch) > 0.25) {
+            double noise = cfg.rotationNoise.get();
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            deltaYaw += (float) (rng.nextGaussian() * noise * 0.5);
+            deltaPitch += (float) (rng.nextGaussian() * noise * 0.35);
+        }
+
         if (cfg != null && cfg.rotationGcdFix.get()) {
             float gcd = getGcdStep();
             if (gcd > 1e-6f) {
@@ -156,6 +165,7 @@ public class Rotations {
 
         if (!rotations.isEmpty()) {
             rotating = true;
+            returningToCamera = false;
             resetLastRotation();
 
             Rotation rotation = rotations.get(i);
@@ -171,13 +181,21 @@ public class Rotations {
         } else if (lastRotation != null) {
             if (lastRotationTimer >= Config.get().rotationHoldTicks.get()) {
                 resetLastRotation();
-                rotating = false;
+                Config cfg = Config.get();
+                if (cfg != null && cfg.rotationSmoothReturn.get() && cfg.rotationSmoothMode.get() != Config.RotationSmoothMode.Instant) {
+                    returningToCamera = true;
+                    stepReturnToCamera();
+                } else {
+                    rotating = false;
+                }
             } else {
                 setupMovementPacketRotation(lastRotation);
                 sentLastRotation = true;
 
                 lastRotationTimer++;
             }
+        } else if (returningToCamera && mc.player != null) {
+            stepReturnToCamera();
         } else {
             rotating = false;
             if (mc.player != null) {
@@ -186,6 +204,33 @@ public class Rotations {
                 hasLastSent = true;
             }
         }
+    }
+
+    private static void stepReturnToCamera() {
+        float camYaw = mc.player.getYRot();
+        float camPitch = mc.player.getXRot();
+        float remYaw = Math.abs(Mth.wrapDegrees(camYaw - lastSentYaw));
+        float remPitch = Math.abs(camPitch - lastSentPitch);
+
+        if (remYaw < 2.0f && remPitch < 2.0f) {
+            returningToCamera = false;
+            rotating = false;
+            lastSentYaw = camYaw;
+            lastSentPitch = camPitch;
+            return;
+        }
+
+        float[] step = applyLiquidBounceFiltering(camYaw, camPitch);
+        preYaw = camYaw;
+        prePitch = camPitch;
+        mc.player.setYRot(step[0]);
+        mc.player.setXRot(step[1]);
+        setCamRotation(step[0], step[1]);
+        lastSentYaw = step[0];
+        lastSentPitch = step[1];
+        hasLastSent = true;
+        sentLastRotation = true;
+        rotating = true;
     }
 
     private static void setupMovementPacketRotation(Rotation rotation) {

@@ -114,7 +114,7 @@ public class AutoEat extends Module {
     private final List<Class<? extends Module>> wasAura = new ReferenceArrayList<>();
 
     public AutoEat() {
-        super(Categories.Player, "auto-eat", "Automatically eats food.");
+        super(Categories.Player, "eat", "Automatically eats food.", "auto-eat");
     }
 
     @Override

@@ -172,24 +172,41 @@ public class Config extends System<Config> {
     public final Setting<RotationSmoothMode> rotationSmoothMode = sgRotations.add(new EnumSetting.Builder<RotationSmoothMode>()
         .name("smooth-mode")
         .description("How server rotations transition toward targets.")
-        .defaultValue(RotationSmoothMode.Instant)
+        .defaultValue(RotationSmoothMode.Sigmoid)
         .build()
     );
 
     public final Setting<Double> rotationTurnSpeed = sgRotations.add(new DoubleSetting.Builder()
         .name("turn-speed")
         .description("Maximum rotation turn speed in degrees per tick when smoothing is enabled.")
-        .defaultValue(60.0)
+        .defaultValue(48.0)
         .range(5.0, 180.0)
-        .sliderRange(10.0, 180.0)
+        .sliderRange(10.0, 120.0)
         .visible(() -> rotationSmoothMode.get() != RotationSmoothMode.Instant)
+        .build()
+    );
+
+    public final Setting<Boolean> rotationSmoothReturn = sgRotations.add(new BoolSetting.Builder()
+        .name("smooth-return")
+        .description("Smoothly rotates server view back to your camera instead of snapping in 1 tick.")
+        .defaultValue(true)
+        .visible(() -> rotationSmoothMode.get() != RotationSmoothMode.Instant)
+        .build()
+    );
+
+    public final Setting<Double> rotationNoise = sgRotations.add(new DoubleSetting.Builder()
+        .name("micro-noise")
+        .description("Subtle organic hand-tremor noise (degrees) applied before GCD quantization.")
+        .defaultValue(0.15)
+        .range(0.0, 1.5)
+        .sliderRange(0.0, 1.0)
         .build()
     );
 
     public final Setting<MovementCorrectionMode> movementCorrection = sgRotations.add(new EnumSetting.Builder<MovementCorrectionMode>()
         .name("movement-correction")
         .description("Corrects movement direction to align with server-side rotations (Silent keeps camera-relative WASD).")
-        .defaultValue(MovementCorrectionMode.Off)
+        .defaultValue(MovementCorrectionMode.Silent)
         .build()
     );
 

@@ -88,7 +88,7 @@ public class MiddleClickExtra extends Module {
     );
 
     public MiddleClickExtra() {
-        super(Categories.Player, "middle-click-extra", "Perform various actions when you middle click.");
+        super(Categories.Player, "mid-click", "Perform various actions when you middle click.", "middle-click-extra");
     }
 
     private boolean isUsing;

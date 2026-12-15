@@ -7,11 +7,20 @@ package psychic.systems.config;
 
 import psychic.Psychic;
 import psychic.gui.GuiThemes;
+import psychic.settings.Setting;
 import psychic.systems.System;
 import psychic.systems.Systems;
 import psychic.systems.friends.Friends;
 import psychic.systems.hud.Hud;
+import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
+import psychic.systems.modules.combat.*;
+import psychic.systems.modules.misc.ChestStealer;
+import psychic.systems.modules.movement.*;
+import psychic.systems.modules.movement.speed.Speed;
+import psychic.systems.modules.player.AutoClicker;
+import psychic.systems.modules.player.InventoryCleaner;
+import psychic.systems.modules.player.Reach;
 import psychic.utils.files.StreamUtils;
 import psychic.utils.misc.NbtUtils;
 import psychic.utils.network.Http;
@@ -326,6 +335,165 @@ public final class ConfigManager {
             s = s.substring(0, colon);
         }
         return s;
+    }
+
+    // One-click Closet / Legit tuning preset across all core modules
+
+    public static void applyLegitPreset() {
+        Config cfg = Config.get();
+        if (cfg != null) {
+            cfg.rotationHoldTicks.set(3);
+            cfg.rotationGcdFix.set(true);
+            cfg.rotationSmoothMode.set(Config.RotationSmoothMode.Sigmoid);
+            cfg.rotationTurnSpeed.set(38.0);
+            cfg.rotationSmoothReturn.set(true);
+            cfg.rotationNoise.set(0.2);
+            cfg.movementCorrection.set(Config.MovementCorrectionMode.Silent);
+        }
+
+        tune(KillAura.class,
+            "range", "3.05",
+            "walls-range", "0.0",
+            "fov", "115.0",
+            "raycast", "true",
+            "smart-aim", "true",
+            "aim-jitter", "0.45",
+            "hit-select", "Reduce",
+            "fail-swing", "true",
+            "fail-swing-range", "4.6",
+            "only-on-click", "true",
+            "pause-in-screens", "true",
+            "pause-on-use", "true",
+            "delay-jitter", "2",
+            "hit-chance", "92"
+        );
+
+        tune(TriggerBot.class,
+            "range", "3.0",
+            "only-while-clicking", "true",
+            "pause-in-screens", "true",
+            "pause-on-use", "true",
+            "reaction-delay-ms", "75",
+            "hit-chance", "92",
+            "min-random-delay", "1",
+            "max-random-delay", "3",
+            "smart-crit", "true"
+        );
+
+        tune(AimAssist.class,
+            "range", "4.5",
+            "fov", "75.0",
+            "only-while-clicking", "true",
+            "pause-when-breaking", "true",
+            "weapon-only", "true",
+            "smart-aim", "true",
+            "smooth-curve", "Sigmoid",
+            "horizontal-speed", "4.5",
+            "vertical-speed", "2.8",
+            "gcd-fix", "true"
+        );
+
+        tune(Velocity.class,
+            "knockback-mode", "JumpReset",
+            "chance", "85",
+            "pause-on-flag", "true",
+            "pause-in-liquids", "true",
+            "pause-on-fire", "true"
+        );
+
+        tune(Backtrack.class,
+            "delay", "90",
+            "min-range", "1.6",
+            "max-range", "4.2",
+            "smart-flush", "true",
+            "flush-on-hurt", "true"
+        );
+
+        tune(FakeLag.class,
+            "mode", "Dynamic",
+            "delay", "150",
+            "min-range", "2.2",
+            "max-range", "5.5",
+            "flush-on-attack", "true",
+            "flush-on-action", "true",
+            "flush-on-hurt", "true"
+        );
+
+        tune(Reach.class,
+            "extra-block-reach", "0.0",
+            "min-entity-reach", "0.04",
+            "extra-entity-reach", "0.16",
+            "chance", "80",
+            "disable-in-water", "true"
+        );
+
+        tune(Hitboxes.class,
+            "expand", "0.08",
+            "ignore-friends", "true",
+            "ignore-bots", "true",
+            "only-on-weapon", "true"
+        );
+
+        tune(AutoTotem.class,
+            "instant-refill", "false",
+            "refill-delay-ms", "110",
+            "hotbar-first", "true",
+            "only-when-still", "true"
+        );
+
+        tune(Scaffold.class,
+            "rotate", "true",
+            "air-place", "false",
+            "eagle", "true",
+            "eagle-edge-distance", "0.25",
+            "sprint-mode", "Deny"
+        );
+
+        tune(AutoClicker.class,
+            "click-pattern", "Gaussian",
+            "only-while-holding", "true",
+            "min-cps-left", "8",
+            "max-cps-left", "12",
+            "pause-on-block", "true"
+        );
+
+        tune(ChestStealer.class,
+            "check-title", "true",
+            "start-delay-ms", "160",
+            "delay-ms", "110",
+            "random-delay", "true",
+            "selection-mode", "Nearest",
+            "close-delay-ms", "120"
+        );
+
+        tune(InventoryCleaner.class,
+            "only-in-inventory", "true",
+            "stop-while-moving", "true",
+            "delay-ms", "130",
+            "random-delay", "true"
+        );
+
+        tune(Speed.class,
+            "mode", "LegitHop",
+            "legit-fast-fall", "true",
+            "timer", "1.0"
+        );
+
+        tune(NoFall.class,
+            "mode", "Blink"
+        );
+
+        save();
+        NotificationManager.post("Legit Preset", "Applied closet/legit settings across core modules", NotificationManager.Type.INFO, 3500L);
+    }
+
+    private static void tune(Class<? extends Module> klass, String... kvPairs) {
+        Module module = Modules.get().get(klass);
+        if (module == null) return;
+        for (int i = 0; i + 1 < kvPairs.length; i += 2) {
+            Setting<?> setting = module.settings.get(kvPairs[i]);
+            if (setting != null) setting.parse(kvPairs[i + 1]);
+        }
     }
 
     // Multi-source loader: URL, file path, named profile, or clipboard

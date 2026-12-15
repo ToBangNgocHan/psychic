@@ -121,7 +121,7 @@ public class AutoTool extends Module {
     private int bestSlot;
 
     public AutoTool() {
-        super(Categories.Player, "auto-tool", "Automatically switches to the most effective tool when performing an action.");
+        super(Categories.Player, "tool", "Automatically switches to the most effective tool when performing an action.", "auto-tool");
     }
 
     @EventHandler

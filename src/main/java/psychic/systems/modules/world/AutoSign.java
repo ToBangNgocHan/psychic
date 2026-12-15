@@ -42,7 +42,7 @@ public class AutoSign extends Module {
     private int timer = 0;
 
     public AutoSign() {
-        super(Categories.World, "auto-sign", "Automatically writes signs. The first sign's text will be used.");
+        super(Categories.World, "sign", "Automatically writes signs. The first sign's text will be used.", "auto-sign");
     }
 
     @Override

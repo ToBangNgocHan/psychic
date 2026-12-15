@@ -137,7 +137,7 @@ public class VeinMiner extends Module {
     private int tick = 0;
 
     public VeinMiner() {
-        super(Categories.World, "vein-miner", "Mines all nearby blocks with this type");
+        super(Categories.World, "vein-mine", "Mines all nearby blocks with this type", "vein-miner");
     }
 
     @Override

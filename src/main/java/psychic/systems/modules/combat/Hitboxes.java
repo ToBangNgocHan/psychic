@@ -34,7 +34,9 @@ public class Hitboxes extends Module {
     private final Setting<Double> value = sgGeneral.add(new DoubleSetting.Builder()
         .name("expand")
         .description("How much to expand the hitbox of the entity.")
-        .defaultValue(0.5)
+        .defaultValue(0.12)
+        .range(0.0, 1.0)
+        .sliderRange(0.0, 0.5)
         .build()
     );
 
@@ -42,6 +44,20 @@ public class Hitboxes extends Module {
         .name("ignore-friends")
         .description("Doesn't expand the hitboxes of friends.")
         .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> ignoreBots = sgGeneral.add(new BoolSetting.Builder()
+        .name("ignore-bots")
+        .description("Doesn't expand hitboxes of anti-cheat bots or teammates.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> onlySprinting = sgGeneral.add(new BoolSetting.Builder()
+        .name("only-sprinting")
+        .description("Only expands hitboxes while sprinting.")
+        .defaultValue(false)
         .build()
     );
 
@@ -117,12 +133,16 @@ public class Hitboxes extends Module {
     );
 
     public Hitboxes() {
-        super(Categories.Combat, "hitboxes", "Expands an entity's hitboxes.");
+        super(Categories.Combat, "hitbox", "Expands an entity's hitboxes.", "hitboxes");
     }
 
     public double getEntityValue(Entity entity) {
-        if (!(isActive() && testWeapon()) || (ignoreFriends.get() && entity instanceof Player playerEntity && Friends.get().isFriend(playerEntity)))
-            return 0;
+        if (!(isActive() && testWeapon())) return 0;
+        if (onlySprinting.get() && (mc.player == null || !mc.player.isSprinting())) return 0;
+        if (entity instanceof Player playerEntity) {
+            if (ignoreFriends.get() && Friends.get().isFriend(playerEntity)) return 0;
+            if (ignoreBots.get() && (AntiBot.isBot(playerEntity) || Teams.isTeammate(playerEntity))) return 0;
+        }
         if (entities.get().contains(entity.getType())) return value.get();
         return 0;
     }

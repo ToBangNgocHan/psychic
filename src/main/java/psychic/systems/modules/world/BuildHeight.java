@@ -15,7 +15,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 
 public class BuildHeight extends Module {
     public BuildHeight() {
-        super(Categories.World, "build-height", "Allows you to interact with objects at the build limit.");
+        super(Categories.World, "height", "Allows you to interact with objects at the build limit.", "build-height");
     }
 
     @EventHandler

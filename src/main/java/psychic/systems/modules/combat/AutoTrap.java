@@ -178,7 +178,7 @@ public class AutoTrap extends Module {
     private int timer;
 
     public AutoTrap() {
-        super(Categories.Combat, "auto-trap", "Traps people in a box to prevent them from moving.");
+        super(Categories.Combat, "trap", "Traps people in a box to prevent them from moving.", "auto-trap");
     }
 
     @Override

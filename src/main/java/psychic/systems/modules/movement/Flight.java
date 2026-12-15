@@ -90,7 +90,7 @@ public class Flight extends Module {
     private double lastPacketY = Double.MAX_VALUE;
 
     public Flight() {
-        super(Categories.Movement, "flight", "FLYYYY! No Fall is recommended with this module.");
+        super(Categories.Movement, "fly", "FLYYYY! No Fall is recommended with this module.", "flight");
     }
 
     @Override

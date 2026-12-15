@@ -123,6 +123,12 @@ public class ConfigTab extends Tab {
                 else ChatUtils.errorPrefix("Config", "Invalid config JSON in clipboard.");
             };
 
+            WButton legitBtn = clipRow.add(theme.button("Legit Preset")).expandX().widget();
+            legitBtn.action = () -> {
+                ConfigManager.applyLegitPreset();
+                ChatUtils.infoPrefix("Config", "Applied Legit / Closet preset across core modules.");
+            };
+
             add(theme.horizontalSeparator()).expandX();
             add(theme.settings(settings)).expandX();
         }

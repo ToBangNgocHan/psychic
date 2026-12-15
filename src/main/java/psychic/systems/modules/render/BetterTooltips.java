@@ -241,7 +241,7 @@ public class BetterTooltips extends Module {
     private static final ItemStack[] PEEK_SCREEN = new ItemStack[27];
 
     public BetterTooltips() {
-        super(Categories.Render, "better-tooltips", "Displays more useful tooltips for certain items.");
+        super(Categories.Render, "tooltips", "Displays more useful tooltips for certain items.", "better-tooltips");
     }
 
     @EventHandler

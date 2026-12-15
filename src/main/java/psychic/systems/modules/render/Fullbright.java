@@ -66,7 +66,7 @@ public class Fullbright extends Module {
     );
 
     public Fullbright() {
-        super(Categories.Render, "fullbright", "Lights up your world!");
+        super(Categories.Render, "bright", "Lights up your world!", "fullbright");
     }
 
     @Override
