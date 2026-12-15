@@ -7,5 +7,7 @@ package psychic.systems.modules.movement.speed;
 
 public enum SpeedModes {
     Strafe,
-    Vanilla
+    Vanilla,
+    GrimCollide,
+    LegitHop
 }

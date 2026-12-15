@@ -7,8 +7,10 @@ package psychic.systems;
 
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
 import psychic.Psychic;
+import psychic.events.game.GameJoinedEvent;
 import psychic.events.game.GameLeftEvent;
 import psychic.systems.config.Config;
+import psychic.systems.config.ConfigManager;
 import psychic.systems.friends.Friends;
 import psychic.systems.hud.Hud;
 import psychic.systems.modules.Modules;
@@ -16,6 +18,7 @@ import meteordevelopment.orbit.EventHandler;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -29,13 +32,11 @@ public class Systems {
     }
 
     public static void init() {
-        // Has to be loaded first so the hidden modules list in config tab can load modules
+        // Has to be registered first so the hidden modules list in config tab can resolve modules
         add(new Modules());
 
         Config config = new Config();
-        System<?> configSystem = add(config);
-        configSystem.init();
-        configSystem.load();
+        add(config);
 
         // Registers the colors from config tab. This allows rainbow colours to work for friends.
         config.settings.registerColorSettings(null);
@@ -54,7 +55,16 @@ public class Systems {
         return system;
     }
 
+    public static Collection<System<?>> getAll() {
+        return systems.values();
+    }
+
     // save/load
+
+    @EventHandler
+    private static void onGameJoined(GameJoinedEvent event) {
+        ConfigManager.onGameJoined();
+    }
 
     @EventHandler
     private static void onGameLeft(GameLeftEvent event) {
@@ -65,7 +75,14 @@ public class Systems {
         long start = java.lang.System.currentTimeMillis();
         Psychic.LOG.info("Saving");
 
-        for (System<?> system : systems.values()) system.save(folder);
+        if (folder != null) {
+            ConfigManager.save(new File(folder, ConfigManager.CONFIG_FILE.getName()));
+        } else {
+            ConfigManager.save();
+        }
+
+        Friends friends = Friends.get();
+        if (friends != null) friends.save(folder);
 
         Psychic.LOG.info("Saved in {} milliseconds.", java.lang.System.currentTimeMillis() - start);
     }
@@ -79,7 +96,15 @@ public class Systems {
         Psychic.LOG.info("Loading");
 
         for (Runnable task : preLoadTasks) task.run();
-        for (System<?> system : systems.values()) system.load(folder);
+
+        if (folder != null) {
+            ConfigManager.loadFromFile(new File(folder, ConfigManager.CONFIG_FILE.getName()));
+        } else {
+            ConfigManager.load();
+        }
+
+        Friends friends = Friends.get();
+        if (friends != null) friends.load(folder);
 
         Psychic.LOG.info("Loaded in {} milliseconds", java.lang.System.currentTimeMillis() - start);
     }

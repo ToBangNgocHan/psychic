@@ -12,7 +12,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import psychic.Psychic;
 import psychic.MixinPlugin;
 import psychic.events.render.Render3DEvent;
-import psychic.events.render.RenderAfterWorldEvent;
 import psychic.renderer.MeteorRenderPipelines;
 import psychic.renderer.Renderer3D;
 import psychic.systems.modules.Modules;
@@ -136,11 +135,6 @@ public abstract class GameRendererMixin {
         RenderSystem.getModelViewStack().popMatrix();
 
         Profiler.get().pop();
-    }
-
-    @Inject(method = "renderLevel", at = @At("TAIL"))
-    private void onRenderLevelTail(CallbackInfo ci) {
-        Psychic.EVENT_BUS.post(RenderAfterWorldEvent.get());
     }
 
     @Inject(method = "displayItemActivation", at = @At("HEAD"), cancellable = true)

@@ -9,7 +9,6 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.misc.InventoryTweaks;
 import psychic.systems.modules.render.BetterTooltips;
-import psychic.systems.modules.render.ItemHighlight;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -119,13 +118,6 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
                 cir.setReturnValue(true);
             }
         }
-    }
-
-    // Item Highlight
-    @Inject(method = "extractSlot", at = @At("HEAD"))
-    private void onRenderSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
-        int color = Modules.get().get(ItemHighlight.class).getColor(slot.getItem());
-        if (color != -1) graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
     }
 
     @ModifyReturnValue(method = "showTooltipWithItemInHand", at = @At("RETURN"))

@@ -9,9 +9,13 @@ import psychic.gui.GuiTheme;
 import psychic.gui.tabs.Tab;
 import psychic.gui.tabs.TabScreen;
 import psychic.gui.tabs.WindowTabScreen;
+import psychic.gui.widgets.containers.WHorizontalList;
+import psychic.gui.widgets.input.WTextBox;
+import psychic.gui.widgets.pressable.WButton;
 import psychic.settings.Settings;
 import psychic.systems.config.Config;
-import psychic.utils.misc.NbtUtils;
+import psychic.systems.config.ConfigManager;
+import psychic.utils.player.ChatUtils;
 import psychic.utils.render.prompts.YesNoPrompt;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -75,6 +79,51 @@ public class ConfigTab extends Tab {
 
         @Override
         public void initWidgets() {
+            // Unified config actions (save / load from profile, file path, URL, or clipboard)
+            WHorizontalList sourceRow = add(theme.horizontalList()).expandX().widget();
+            WTextBox sourceBox = sourceRow.add(theme.textBox("", "profile / file path / URL")).expandX().widget();
+
+            WButton loadBtn = sourceRow.add(theme.button("Load")).widget();
+            loadBtn.action = () -> {
+                String source = sourceBox.get().trim();
+                if (source.isEmpty()) {
+                    ConfigManager.load();
+                    ChatUtils.infoPrefix("Config", "Reloaded config.json.");
+                    return;
+                }
+                ConfigManager.loadFromSource(source, result -> {
+                    if (result.success()) ChatUtils.infoPrefix("Config", "Loaded config from %s.", result.message());
+                    else ChatUtils.errorPrefix("Config", "%s", result.message());
+                });
+            };
+
+            WButton saveBtn = sourceRow.add(theme.button("Save")).widget();
+            saveBtn.action = () -> {
+                String name = sourceBox.get().trim();
+                if (name.isEmpty()) {
+                    ConfigManager.save();
+                    ChatUtils.infoPrefix("Config", "Saved config.json.");
+                } else if (ConfigManager.saveProfile(name)) {
+                    ChatUtils.infoPrefix("Config", "Saved profile '%s'.", name);
+                } else {
+                    ChatUtils.errorPrefix("Config", "Failed to save profile '%s'.", name);
+                }
+            };
+
+            WHorizontalList clipRow = add(theme.horizontalList()).expandX().widget();
+            WButton copyBtn = clipRow.add(theme.button("Copy JSON")).expandX().widget();
+            copyBtn.action = () -> {
+                if (ConfigManager.copyToClipboard()) ChatUtils.infoPrefix("Config", "Copied unified config JSON to clipboard.");
+                else ChatUtils.errorPrefix("Config", "Failed to copy config.");
+            };
+
+            WButton pasteBtn = clipRow.add(theme.button("Paste JSON")).expandX().widget();
+            pasteBtn.action = () -> {
+                if (ConfigManager.loadFromClipboard()) ChatUtils.infoPrefix("Config", "Loaded unified config from clipboard.");
+                else ChatUtils.errorPrefix("Config", "Invalid config JSON in clipboard.");
+            };
+
+            add(theme.horizontalSeparator()).expandX();
             add(theme.settings(settings)).expandX();
         }
 
@@ -87,12 +136,12 @@ public class ConfigTab extends Tab {
 
         @Override
         public boolean toClipboard() {
-            return NbtUtils.toClipboard(Config.get());
+            return ConfigManager.copyToClipboard();
         }
 
         @Override
         public boolean fromClipboard() {
-            return NbtUtils.fromClipboard(Config.get());
+            return ConfigManager.loadFromClipboard();
         }
     }
 }

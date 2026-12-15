@@ -6,7 +6,6 @@
 package psychic.utils.player;
 
 import psychic.mixininterface.IVec3;
-import psychic.pathing.PathManagers;
 import psychic.systems.config.Config;
 import psychic.systems.friends.Friends;
 import psychic.systems.modules.Modules;
@@ -61,10 +60,6 @@ public class PlayerUtils {
 
     public static Vec3 getHorizontalVelocity(double bps) {
         float yaw = mc.player.getYRot();
-
-        if (PathManagers.get().isPathing()) {
-            yaw = PathManagers.get().getTargetYaw();
-        }
 
         Vec3 forward = Vec3.directionFromRotation(0, yaw);
         Vec3 right = Vec3.directionFromRotation(0, yaw + 90);

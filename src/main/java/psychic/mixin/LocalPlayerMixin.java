@@ -16,8 +16,6 @@ import psychic.events.entity.player.SendMovementPacketsEvent;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.combat.AntiBot;
 import psychic.systems.modules.movement.*;
-import psychic.systems.modules.player.LiquidInteract;
-import psychic.systems.modules.player.NoMiningTrace;
 import psychic.systems.modules.player.Portals;
 import psychic.utils.entity.fakeplayer.FakePlayerEntity;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,8 +23,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -105,23 +101,10 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
         return original;
     }
 
-    @ModifyReturnValue(method = "getJumpRidingScale", at = @At("RETURN"))
-    private float modifyJumpRidingScale(float original) {
-        if (Modules.get().get(EntityControl.class).maxJump()) return 1f;
-        return original;
-    }
-
-    @Inject(method = "jumpableVehicle", at = @At("RETURN"), cancellable = true)
-    private void changeJumpableVehicle(CallbackInfoReturnable<PlayerRideableJumping> cir) {
-        if (Modules.get().get(EntityControl.class).cancelJump()) cir.setReturnValue(null);
-    }
-
     @ModifyReturnValue(method = "pick", at = @At("RETURN"))
     private static HitResult onUpdateTargetedEntity(HitResult original, @Local(name = "blockHitResult") HitResult blockHitResult) {
         if (original instanceof EntityHitResult ehr) {
-            if (Modules.get().get(NoMiningTrace.class).canWork(ehr.getEntity()) && blockHitResult.getType() == HitResult.Type.BLOCK) {
-                return blockHitResult;
-            } else if (ehr.getEntity() instanceof FakePlayerEntity fakePlayer && fakePlayer.noHit) {
+            if (ehr.getEntity() instanceof FakePlayerEntity fakePlayer && fakePlayer.noHit) {
                 return blockHitResult;
             } else if (AntiBot.isBot(ehr.getEntity())) {
                 return blockHitResult;
@@ -129,14 +112,6 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
         }
 
         return original;
-    }
-
-    @ModifyExpressionValue(method = "pick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pick(DFZ)Lnet/minecraft/world/phys/HitResult;"))
-    private static HitResult modifyPick(HitResult original, @Local(argsOnly = true, name = "cameraEntity") Entity cameraEntity, @Local(argsOnly = true, name = "partialTicks") float partialTicks, @Local(name = "maxDistance") double maxDistance) {
-        if (!Modules.get().isActive(LiquidInteract.class)) return original;
-        if (original.getType() != HitResult.Type.MISS) return original;
-
-        return cameraEntity.pick(maxDistance, partialTicks, true);
     }
 
     // Sprint

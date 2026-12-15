@@ -27,10 +27,6 @@ repositories {
         name = "meteor-maven-snapshots"
         url = uri("https://maven.meteordev.org/snapshots")
     }
-    maven {
-        name = "ViaVersion"
-        url = uri("https://repo.viaversion.com")
-    }
     mavenCentral()
 
     exclusiveContent {
@@ -48,9 +44,6 @@ repositories {
 
 val modInclude = configurations.create("modInclude")
 val jij = configurations.create("jij")
-val launcher = sourceSets.create("launcher") {
-    java.srcDir("src/launcher/java")
-}
 
 configurations {
     // include mods
@@ -84,16 +77,12 @@ dependencies {
     compileOnly(libs.sodium) { isTransitive = false }
     compileOnly(libs.lithium) { isTransitive = false }
     compileOnly(libs.iris) { isTransitive = false }
-    compileOnly(libs.viafabricplus) { isTransitive = false }
-    compileOnly(libs.viafabricplus.api) { isTransitive = false }
 
-    compileOnly(libs.baritone)
     compileOnly(libs.modmenu)
 
     // Libraries (JAR-in-JAR)
     jij(libs.orbit)
     jij(libs.starscript)
-    jij(libs.discord.ipc)
 
     // Error Prone
     errorprone(libs.errorprone.core)
@@ -182,25 +171,11 @@ tasks {
         }
     }
 
-    // Compile launcher with Java 8 for backwards compatibility
-    named<JavaCompile>("compileLauncherJava").configure {
-        sourceCompatibility = JavaVersion.VERSION_1_8.toString()
-        targetCompatibility = JavaVersion.VERSION_1_8.toString()
-        options.compilerArgs.add("-Xlint:-options")
-    }
-
     jar {
         inputs.property("archivesName", archivesBaseName)
 
         from("LICENSE") {
             rename("LICENSE", "LICENSE_$archivesBaseName")
-        }
-
-        // Include launcher classes
-        from(launcher.output)
-
-        manifest {
-            attributes["Main-Class"] = "psychic.Main"
         }
     }
 

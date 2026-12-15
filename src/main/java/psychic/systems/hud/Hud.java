@@ -13,7 +13,6 @@ import psychic.settings.*;
 import psychic.systems.System;
 import psychic.systems.Systems;
 import psychic.systems.hud.elements.*;
-import psychic.systems.hud.elements.keyboard.KeyboardHud;
 import psychic.systems.hud.screens.HudEditorScreen;
 import psychic.utils.Utils;
 import psychic.utils.misc.Keybind;
@@ -123,26 +122,13 @@ public class Hud extends System<Hud> implements Iterable<HudElement> {
         register(CompassHud.INFO);
         register(ArmorHud.INFO);
         register(HoleHud.INFO);
-        register(PlayerModelHud.INFO);
         register(ActiveModulesHud.INFO);
         register(LagNotifierHud.INFO);
-        register(PlayerRadarHud.INFO);
-        register(ModuleInfosHud.INFO);
         register(PotionTimersHud.INFO);
         register(CombatHud.INFO);
         register(TargetHud.INFO);
-        register(PvpResourcesHud.INFO);
-        register(KeybindsHud.INFO);
-        register(KillStatsHud.INFO);
-        register(CrosshairArrowsHud.INFO);
         register(NotificationsHud.INFO);
-        register(CooldownsHud.INFO);
         register(WatermarkHud.INFO);
-        register(RadarHud.INFO);
-        register(ElytraCountHud.INFO);
-        register(HorseInfoHud.INFO);
-        register(MapHud.INFO);
-        register(KeyboardHud.INFO);
 
         // Default config
         if (isFirstInit) resetToDefaultElements();

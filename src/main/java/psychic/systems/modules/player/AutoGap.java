@@ -8,7 +8,6 @@ package psychic.systems.modules.player;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import psychic.events.entity.player.ItemUseCrosshairTargetEvent;
 import psychic.events.world.TickEvent;
-import psychic.pathing.PathManagers;
 import psychic.settings.BoolSetting;
 import psychic.settings.IntSetting;
 import psychic.settings.Setting;
@@ -61,13 +60,6 @@ public class AutoGap extends Module {
     private final Setting<Boolean> pauseAuras = sgGeneral.add(new BoolSetting.Builder()
         .name("pause-auras")
         .description("Pauses all auras when eating.")
-        .defaultValue(true)
-        .build()
-    );
-
-    private final Setting<Boolean> pauseBaritone = sgGeneral.add(new BoolSetting.Builder()
-        .name("pause-baritone")
-        .description("Pause baritone when eating.")
         .defaultValue(true)
         .build()
     );
@@ -137,7 +129,6 @@ public class AutoGap extends Module {
     private int slot, prevSlot;
 
     private final List<Class<? extends Module>> wasAura = new ReferenceArrayList<>();
-    private boolean wasBaritone;
 
     public AutoGap() {
         super(Categories.Player, "auto-gap", "Automatically eats Gaps or E-Gaps.");
@@ -209,13 +200,6 @@ public class AutoGap extends Module {
                 }
             }
         }
-
-        // Pause baritone
-        wasBaritone = false;
-        if (pauseBaritone.get() && PathManagers.get().isPathing()) {
-            wasBaritone = true;
-            PathManagers.get().pause();
-        }
     }
 
     private void eat() {
@@ -239,11 +223,6 @@ public class AutoGap extends Module {
                     Modules.get().get(klass).enable();
                 }
             }
-        }
-
-        // Resume baritone
-        if (pauseBaritone.get() && wasBaritone) {
-            PathManagers.get().resume();
         }
     }
 

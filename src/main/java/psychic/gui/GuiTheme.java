@@ -8,7 +8,6 @@ package psychic.gui;
 import psychic.gui.renderer.packer.GuiTexture;
 import psychic.gui.screens.ModuleScreen;
 import psychic.gui.screens.ModulesScreen;
-import psychic.gui.screens.NotebotSongsScreen;
 import psychic.gui.tabs.TabScreen;
 import psychic.gui.utils.CharFilter;
 import psychic.gui.utils.SettingsWidgetFactory;
@@ -260,10 +259,6 @@ public abstract class GuiTheme implements ISerializable<GuiTheme> {
 
     public WidgetScreen moduleScreen(Module module) {
         return new ModuleScreen(this, module);
-    }
-
-    public NotebotSongsScreen notebotSongs() {
-        return new NotebotSongsScreen(this);
     }
 
     // Colors

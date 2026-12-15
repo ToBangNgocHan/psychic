@@ -8,9 +8,7 @@ package psychic.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.movement.NoSlow;
-import psychic.systems.modules.movement.Slippy;
 import psychic.systems.modules.render.Xray;
-import psychic.utils.misc.ListMode;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
@@ -33,14 +31,7 @@ public abstract class BlockMixin extends BlockBehaviour implements ItemLike {
         // For some retarded reason Tweakeroo calls this method before meteor is initialized
         if (Modules.get() == null) return original;
 
-        Slippy slippy = Modules.get().get(Slippy.class);
         Block block = (Block) (Object) this;
-
-        boolean blockInList = (slippy.listMode.get() == ListMode.Whitelist ? slippy.allowedBlocks.get() : slippy.ignoredBlocks.get()).contains(block);
-        if (slippy.isActive() && slippy.listMode.get().allows(blockInList)) {
-            return slippy.friction.get().floatValue();
-        }
-
         if (block == Blocks.SLIME_BLOCK && Modules.get().get(NoSlow.class).slimeBlock()) return 0.6F;
         else return original;
     }

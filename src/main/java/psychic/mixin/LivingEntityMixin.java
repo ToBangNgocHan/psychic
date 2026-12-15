@@ -10,18 +10,15 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import psychic.Psychic;
 import psychic.events.entity.player.CanWalkOnFluidEvent;
 import psychic.systems.modules.Modules;
-import psychic.systems.modules.movement.HighJump;
 import psychic.systems.modules.movement.Sprint;
 import psychic.systems.modules.movement.elytrafly.ElytraFlightModes;
 import psychic.systems.modules.movement.elytrafly.ElytraFly;
 import psychic.systems.modules.movement.elytrafly.modes.Bounce;
-import psychic.systems.modules.player.NoStatusEffects;
 import psychic.systems.modules.render.HandView;
 import psychic.systems.modules.render.NoRender;
-import net.minecraft.core.Holder;
+import psychic.utils.player.Rotations;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -100,17 +97,10 @@ public abstract class LivingEntityMixin extends Entity {
         previousElytra = elytra;
     }
 
-    @ModifyReturnValue(method = "hasEffect", at = @At("RETURN"))
-    private boolean hasEffect(boolean original, Holder<MobEffect> effect) {
-        if (effect == null || effect.value() == null) return original;
-        if (Modules.get().get(NoStatusEffects.class).shouldBlock(effect.value())) return false;
-
-        return original;
-    }
-
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F"))
     private float modifyGetYaw(float original) {
         if ((Object) this != mc.player) return original;
+        if (Rotations.shouldCorrectMovement()) return Rotations.serverYaw;
         if (!Modules.get().get(Sprint.class).rageSprint()) return original;
 
         float forward = Math.signum(mc.player.zza);
@@ -121,13 +111,6 @@ public abstract class LivingEntityMixin extends Entity {
         if (forward < 0) original -= 180;
 
         return original;
-    }
-
-    @ModifyConstant(method = "jumpFromGround", constant = @Constant(floatValue = 1.0E-5F))
-    private float modifyJumpConstant(float original) {
-        if ((Object) this != mc.player) return original;
-        if (!Modules.get().isActive(HighJump.class)) return original;
-        return -1;
     }
 
     @ModifyExpressionValue(method = "jumpFromGround", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;isSprinting()Z"))

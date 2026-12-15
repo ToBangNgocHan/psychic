@@ -10,8 +10,6 @@ import psychic.events.meteor.KeyInputEvent;
 import psychic.events.meteor.MouseClickEvent;
 import psychic.events.world.TickEvent;
 import psychic.mixininterface.IVec3;
-import psychic.pathing.NopPathManager;
-import psychic.pathing.PathManagers;
 import psychic.settings.BoolSetting;
 import psychic.settings.EnumSetting;
 import psychic.settings.Setting;
@@ -19,7 +17,6 @@ import psychic.settings.SettingGroup;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
-import psychic.utils.Utils;
 import psychic.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
@@ -29,32 +26,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 public class AutoWalk extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
-    private final Setting<Mode> mode = sgGeneral.add(new EnumSetting.Builder<Mode>()
-        .name("mode")
-        .description("Walking mode.")
-        .defaultValue(Mode.Smart)
-        .onChanged(mode1 -> {
-            if (isActive() && Utils.canUpdate()) {
-                if (mode1 == Mode.Simple) {
-                    PathManagers.get().stop();
-                } else {
-                    createGoal();
-                }
-
-                unpress();
-            }
-        })
-        .build()
-    );
-
     private final Setting<Direction> direction = sgGeneral.add(new EnumSetting.Builder<Direction>()
-        .name("simple-direction")
-        .description("The direction to walk in simple mode.")
+        .name("direction")
+        .description("The direction to walk.")
         .defaultValue(Direction.Forwards)
         .onChanged(_ -> {
             if (isActive()) unpress();
         })
-        .visible(() -> mode.get() == Mode.Simple)
         .build()
     );
 
@@ -69,7 +47,6 @@ public class AutoWalk extends Module {
         .name("disable-on-y-change")
         .description("Disable module if player moves vertically")
         .defaultValue(false)
-        .visible(() -> mode.get() == Mode.Simple)
         .build()
     );
 
@@ -77,7 +54,6 @@ public class AutoWalk extends Module {
         .name("no-unloaded-chunks")
         .description("Do not allow movement into unloaded chunks")
         .defaultValue(true)
-        .visible(() -> mode.get() == Mode.Simple)
         .build()
     );
 
@@ -86,35 +62,22 @@ public class AutoWalk extends Module {
     }
 
     @Override
-    public void onActivate() {
-        if (mode.get() == Mode.Smart) createGoal();
-    }
-
-    @Override
     public void onDeactivate() {
-        if (mode.get() == Mode.Simple) unpress();
-        else PathManagers.get().stop();
+        unpress();
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     private void onTick(TickEvent.Pre event) {
-        if (mode.get() == Mode.Simple) {
-            if (disableOnY.get() && mc.player.yo != mc.player.getY()) {
-                toggle();
-                return;
-            }
+        if (disableOnY.get() && mc.player.yo != mc.player.getY()) {
+            toggle();
+            return;
+        }
 
-            switch (direction.get()) {
-                case Forwards -> mc.options.keyUp.setDown(true);
-                case Backwards -> mc.options.keyDown.setDown(true);
-                case Left -> mc.options.keyLeft.setDown(true);
-                case Right -> mc.options.keyRight.setDown(true);
-            }
-        } else {
-            if (PathManagers.get() instanceof NopPathManager) {
-                info("Smart mode requires Baritone");
-                toggle();
-            }
+        switch (direction.get()) {
+            case Forwards -> mc.options.keyUp.setDown(true);
+            case Backwards -> mc.options.keyDown.setDown(true);
+            case Left -> mc.options.keyLeft.setDown(true);
+            case Right -> mc.options.keyRight.setDown(true);
         }
     }
 
@@ -140,7 +103,7 @@ public class AutoWalk extends Module {
 
     @EventHandler
     private void onPlayerMove(PlayerMoveEvent event) {
-        if (mode.get() == Mode.Simple && waitForChunks.get()) {
+        if (waitForChunks.get()) {
             int chunkX = (int) ((mc.player.getX() + event.movement.x * 2) / 16);
             int chunkZ = (int) ((mc.player.getZ() + event.movement.z * 2) / 16);
             if (!mc.level.getChunkSource().hasChunk(chunkX, chunkZ)) {
@@ -172,15 +135,6 @@ public class AutoWalk extends Module {
             || mc.options.keyRight.matchesMouse(click)
             || mc.options.keyShift.matchesMouse(click)
             || mc.options.keyJump.matchesMouse(click);
-    }
-
-    private void createGoal() {
-        PathManagers.get().moveInDirection(mc.player.getYRot());
-    }
-
-    public enum Mode {
-        Simple,
-        Smart
     }
 
     public enum Direction {

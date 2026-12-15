@@ -7,8 +7,6 @@ package psychic.utils.world;
 
 import psychic.Psychic;
 import psychic.events.world.TickEvent;
-import psychic.systems.modules.Modules;
-import psychic.systems.modules.player.InstantRebreak;
 import psychic.utils.Utils;
 import psychic.utils.player.FindItemResult;
 import psychic.utils.player.InvUtils;
@@ -239,12 +237,6 @@ public class BlockUtils {
 
         // Creating new instance of block pos because minecraft assigns the parameter to a field, and we don't want it to change when it has been stored in a field somewhere
         BlockPos pos = blockPos instanceof BlockPos.MutableBlockPos ? new BlockPos(blockPos) : blockPos;
-
-        InstantRebreak ir = Modules.get().get(InstantRebreak.class);
-        if (ir != null && ir.isActive() && ir.blockPos.equals(pos) && ir.shouldMine()) {
-            ir.sendPacket();
-            return true;
-        }
 
         if (mc.gameMode.isDestroying())
             mc.gameMode.continueDestroyBlock(pos, getDirection(blockPos));

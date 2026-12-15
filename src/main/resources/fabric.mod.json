@@ -25,11 +25,9 @@
   },
   "mixins": [
     "psychic.mixins.json",
-    "psychic-baritone.mixins.json",
     "psychic-indigo.mixins.json",
     "psychic-sodium.mixins.json",
-    "psychic-lithium.mixins.json",
-    "psychic-viafabricplus.mixins.json"
+    "psychic-lithium.mixins.json"
   ],
   "accessWidener": "psychic.classtweaker",
   "custom": {

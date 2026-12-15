@@ -10,11 +10,8 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import psychic.Psychic;
-import psychic.events.entity.player.DoAttackEvent;
-import psychic.events.entity.player.DoItemUseEvent;
 import psychic.events.entity.player.ItemUseCrosshairTargetEvent;
 import psychic.events.game.GameLeftEvent;
-import psychic.events.game.ResolutionChangedEvent;
 import psychic.events.game.ResourcePacksReloadedEvent;
 import psychic.events.world.TickEvent;
 import psychic.mixininterface.IMinecraft;
@@ -23,10 +20,8 @@ import psychic.systems.config.Config;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.misc.InventoryTweaks;
 import psychic.systems.modules.player.FastUse;
-import psychic.systems.modules.player.Multitask;
 import psychic.systems.modules.render.ESP;
 import psychic.systems.modules.render.Freecam;
-import psychic.systems.modules.world.HighwayBuilder;
 import psychic.utils.Utils;
 import psychic.utils.misc.CPSUtils;
 import psychic.utils.misc.MeteorStarscript;
@@ -39,7 +34,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.profiling.Profiler;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -129,10 +123,9 @@ public abstract class MinecraftMixin implements IMinecraft {
         Profiler.get().pop();
     }
 
-    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "startAttack", at = @At("HEAD"))
     private void onStartAttack(CallbackInfoReturnable<Boolean> cir) {
         CPSUtils.onAttack();
-        if (Psychic.EVENT_BUS.post(DoAttackEvent.get()).isCancelled()) cir.cancel();
     }
 
     @Inject(method = "startUseItem", at = @At("HEAD"))
@@ -153,11 +146,6 @@ public abstract class MinecraftMixin implements IMinecraft {
         if (fastUse.isActive()) {
             rightClickDelay = fastUse.getItemUseCooldown(heldItem);
         }
-    }
-
-    @Inject(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/InteractionHand;values()[Lnet/minecraft/world/InteractionHand;"), cancellable = true)
-    private void onStartUseItemBeforeHands(CallbackInfo ci) {
-        if (Psychic.EVENT_BUS.post(DoItemUseEvent.get()).isCancelled()) ci.cancel();
     }
 
     @ModifyExpressionValue(method = "startUseItem", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;hitResult:Lnet/minecraft/world/phys/HitResult;", ordinal = 1, opcode = Opcodes.GETFIELD))
@@ -185,23 +173,6 @@ public abstract class MinecraftMixin implements IMinecraft {
         return customTitle;
     }
 
-    // Have to add this condition if we want to draw back a bow using packets, without it getting cancelled by vanilla code
-    @WrapWithCondition(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;releaseUsingItem(Lnet/minecraft/world/entity/player/Player;)V"))
-    private boolean wrapStopUsing(MultiPlayerGameMode instance, Player player) {
-        return HB$stopUsingItem();
-    }
-
-    @Unique
-    private boolean HB$stopUsingItem() {
-        HighwayBuilder b = Modules.get().get(HighwayBuilder.class);
-        return !b.isActive() || !b.drawingBow;
-    }
-
-    @Inject(method = "resizeGui", at = @At("TAIL"))
-    private void onResizeGui(CallbackInfo ci) {
-        Psychic.EVENT_BUS.post(ResolutionChangedEvent.get());
-    }
-
     // Time delta
 
     @Inject(method = "runTick", at = @At("HEAD"))
@@ -215,32 +186,6 @@ public abstract class MinecraftMixin implements IMinecraft {
 
         Utils.frameTime = (time - lastTime) / 1000.0;
         lastTime = time;
-    }
-
-    // Multitask
-
-    @ModifyExpressionValue(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;isDestroying()Z"))
-    private boolean startUseItemModifyIsBreakingBlock(boolean original) {
-        return !Modules.get().isActive(Multitask.class) && original;
-    }
-
-    @ModifyExpressionValue(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z"))
-    private boolean continueAttackModifyIsUsingItem(boolean original) {
-        return !Modules.get().isActive(Multitask.class) && original;
-    }
-
-    @ModifyExpressionValue(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z", ordinal = 0))
-    private boolean handleKeybindsModifyIsUsingItem(boolean original) {
-        return !Modules.get().get(Multitask.class).attackingEntities() && original;
-    }
-
-    @Inject(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z", ordinal = 0, shift = At.Shift.BEFORE))
-    private void handleKeybindsInjectStopUsingItem(CallbackInfo ci) {
-        if (Modules.get().get(Multitask.class).attackingEntities() && player.isUsingItem()) {
-            if (!options.keyUse.isDown() && HB$stopUsingItem()) gameMode.releaseUsingItem(player);
-            //noinspection StatementWithEmptyBody
-            while (options.keyUse.consumeClick()) ;
-        }
     }
 
     // Glow esp
@@ -290,9 +235,8 @@ public abstract class MinecraftMixin implements IMinecraft {
     @Inject(method = "pick", at = @At("HEAD"), cancellable = true)
     private void updateTargetedEntityInvoke(float partialTicks, CallbackInfo ci) {
         Freecam freecam = Modules.get().get(Freecam.class);
-        boolean highwayBuilder = Modules.get().isActive(HighwayBuilder.class);
 
-        if ((freecam.isActive() || highwayBuilder) && this.getCameraEntity() != null && !freecamSet) {
+        if (freecam.isActive() && this.getCameraEntity() != null && !freecamSet) {
             ci.cancel();
             Entity cameraE = this.getCameraEntity();
 
@@ -307,19 +251,14 @@ public abstract class MinecraftMixin implements IMinecraft {
             float lastYaw = cameraE.yRotO;
             float lastPitch = cameraE.xRotO;
 
-            if (highwayBuilder) {
-                cameraE.setYRot(this.gameRenderer.mainCamera().yRot());
-                cameraE.setXRot(this.gameRenderer.mainCamera().xRot());
-            } else {
-                ((IVec3) cameraE.position()).meteor$set(freecam.pos.x, freecam.pos.y - cameraE.getEyeHeight(cameraE.getPose()), freecam.pos.z);
-                cameraE.xo = freecam.prevPos.x;
-                cameraE.yo = freecam.prevPos.y - cameraE.getEyeHeight(cameraE.getPose());
-                cameraE.zo = freecam.prevPos.z;
-                cameraE.setYRot(freecam.yaw);
-                cameraE.setXRot(freecam.pitch);
-                cameraE.yRotO = freecam.lastYaw;
-                cameraE.xRotO = freecam.lastPitch;
-            }
+            ((IVec3) cameraE.position()).meteor$set(freecam.pos.x, freecam.pos.y - cameraE.getEyeHeight(cameraE.getPose()), freecam.pos.z);
+            cameraE.xo = freecam.prevPos.x;
+            cameraE.yo = freecam.prevPos.y - cameraE.getEyeHeight(cameraE.getPose());
+            cameraE.zo = freecam.prevPos.z;
+            cameraE.setYRot(freecam.yaw);
+            cameraE.setXRot(freecam.pitch);
+            cameraE.yRotO = freecam.lastYaw;
+            cameraE.xRotO = freecam.lastPitch;
 
             freecamSet = true;
             pick(partialTicks);

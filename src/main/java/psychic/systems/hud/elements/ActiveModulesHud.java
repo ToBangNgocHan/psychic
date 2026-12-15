@@ -13,7 +13,9 @@ import psychic.utils.render.color.Color;
 import psychic.utils.render.color.SettingColor;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ActiveModulesHud extends HudElement {
     public static final HudElementInfo<ActiveModulesHud> INFO = new HudElementInfo<>(Hud.GROUP, "active-modules", "Displays your active modules.", ActiveModulesHud::new);
@@ -59,6 +61,20 @@ public class ActiveModulesHud extends HudElement {
         .build()
     );
 
+    private final Setting<Boolean> slideAnimation = sgGeneral.add(new BoolSetting.Builder()
+        .name("slide-animation")
+        .description("Smoothly slides modules into view when enabled (LiquidBounce ArrayList style).")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> accentBar = sgGeneral.add(new BoolSetting.Builder()
+        .name("accent-bar")
+        .description("Renders a sleek colored vertical accent bar along the aligned edge.")
+        .defaultValue(true)
+        .build()
+    );
+
     private final Setting<Boolean> outlines = sgGeneral.add(new BoolSetting.Builder()
         .name("outlines")
         .description("Whether or not to render outlines")
@@ -97,6 +113,32 @@ public class ActiveModulesHud extends HudElement {
         .description("Color for flat color mode.")
         .defaultValue(new SettingColor(225, 25, 25))
         .visible(() -> colorMode.get() == ColorMode.Flat)
+        .build()
+    );
+
+    private final Setting<SettingColor> waveColor1 = sgColor.add(new ColorSetting.Builder()
+        .name("wave-color-1")
+        .description("Primary color for Wave gradient mode.")
+        .defaultValue(new SettingColor(145, 61, 226, 255))
+        .visible(() -> colorMode.get() == ColorMode.Wave)
+        .build()
+    );
+
+    private final Setting<SettingColor> waveColor2 = sgColor.add(new ColorSetting.Builder()
+        .name("wave-color-2")
+        .description("Secondary color for Wave gradient mode.")
+        .defaultValue(new SettingColor(80, 210, 255, 255))
+        .visible(() -> colorMode.get() == ColorMode.Wave)
+        .build()
+    );
+
+    private final Setting<Double> waveSpeed = sgColor.add(new DoubleSetting.Builder()
+        .name("wave-speed")
+        .description("Animation speed of Wave gradient mode.")
+        .defaultValue(2.0)
+        .range(0.2, 10.0)
+        .sliderRange(0.5, 6.0)
+        .visible(() -> colorMode.get() == ColorMode.Wave)
         .build()
     );
 
@@ -183,10 +225,13 @@ public class ActiveModulesHud extends HudElement {
     );
 
     private final List<Module> modules = new ArrayList<>();
+    private final Map<Module, Double> slideProgress = new IdentityHashMap<>();
 
     private final Color rainbow = new Color(255, 255, 255);
+    private final Color waveColor = new Color(255, 255, 255);
     private double rainbowHue1;
     private double rainbowHue2;
+    private double wavePhase;
 
     private double lastX;
     private double emptySpace;
@@ -246,20 +291,38 @@ public class ActiveModulesHud extends HudElement {
         else if (rainbowHue1 < -1) rainbowHue1 += 1;
 
         rainbowHue2 = rainbowHue1;
+        wavePhase += waveSpeed.get() * renderer.delta;
+
+        // Clean up progress for disabled modules
+        slideProgress.keySet().removeIf(m -> !modules.contains(m));
 
         lastX = x;
         emptySpace = renderer.textWidth(" ", shadow.get(), getScale());
+        boolean rightAligned = box.xAnchor == XAnchor.Right || alignment.get() == Alignment.Right;
 
         for (int i = 0; i < modules.size(); i++) {
-            double offset = alignX(getModuleWidth(renderer, modules.get(i)), alignment.get());
-            renderModule(renderer, i, x + offset, y);
+            Module module = modules.get(i);
+            double width = getModuleWidth(renderer, module);
+            double offset = alignX(width, alignment.get());
 
-            lastX = x + offset;
+            double animX = 0.0;
+            if (slideAnimation.get()) {
+                double progress = slideProgress.getOrDefault(module, 0.0);
+                progress = Math.min(1.0, progress + renderer.delta * 10.0);
+                slideProgress.put(module, progress);
+                double eased = 1.0 - Math.pow(1.0 - progress, 3.0);
+                double slideDist = (1.0 - eased) * Math.min(width + 10.0, 48.0);
+                animX = rightAligned ? slideDist : -slideDist;
+            }
+
+            renderModule(renderer, i, x + offset + animX, y, rightAligned);
+
+            lastX = x + offset + animX;
             y += renderer.textHeight(shadow.get(), getScale());
         }
     }
 
-    private void renderModule(HudRenderer renderer, int index, double x, double y) {
+    private void renderModule(HudRenderer renderer, int index, double x, double y, boolean rightAligned) {
         Module module = modules.get(index);
         Color color = flatColor.get();
 
@@ -272,6 +335,16 @@ public class ActiveModulesHud extends HudElement {
                 rainbow.g = Color.toRGBAG(c);
                 rainbow.b = Color.toRGBAB(c);
                 color = rainbow;
+            }
+            case Wave -> {
+                double t = (Math.sin(wavePhase + index * 0.45) + 1.0) * 0.5;
+                Color c1 = waveColor1.get();
+                Color c2 = waveColor2.get();
+                waveColor.r = (int) (c1.r + (c2.r - c1.r) * t);
+                waveColor.g = (int) (c1.g + (c2.g - c1.g) * t);
+                waveColor.b = (int) (c1.b + (c2.b - c1.b) * t);
+                waveColor.a = (int) (c1.a + (c2.a - c1.a) * t);
+                color = waveColor;
             }
         }
 
@@ -333,11 +406,16 @@ public class ActiveModulesHud extends HudElement {
         }
 
         if (background.get()) {
-            renderer.quad( x - 2, lineStartY, textLength + 4, lineHeight, backgroundColor.get());
+            renderer.quad(x - 2, lineStartY, textLength + 4, lineHeight, backgroundColor.get());
+        }
+
+        if (accentBar.get()) {
+            double barX = rightAligned ? (x + textLength + 2) : (x - 4);
+            renderer.quad(barX, lineStartY, 2, lineHeight, color);
         }
 
         prevTextLength = textLength;
-        prevColor = color;
+        prevColor = new Color(color);
     }
 
     private double getModuleWidth(HudRenderer renderer, Module module) {
@@ -368,7 +446,8 @@ public class ActiveModulesHud extends HudElement {
     public enum ColorMode {
         Flat,
         Random,
-        Rainbow
+        Rainbow,
+        Wave
     }
 
     public enum Background {

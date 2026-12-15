@@ -5,6 +5,7 @@
 
 package psychic.gui.tabs.builtin;
 
+import com.google.gson.JsonParser;
 import psychic.gui.GuiTheme;
 import psychic.gui.tabs.Tab;
 import psychic.gui.tabs.TabScreen;
@@ -106,11 +107,23 @@ public class FriendsTab extends Tab {
 
         @Override
         public boolean toClipboard() {
-            return NbtUtils.toClipboard(Friends.get());
+            mc.keyboardHandler.setClipboard(NbtUtils.GSON.toJson(Friends.get().toJson()));
+            return true;
         }
 
         @Override
         public boolean fromClipboard() {
+            String content = mc.keyboardHandler.getClipboard().trim();
+            if (content.startsWith("[") || content.startsWith("{")) {
+                try {
+                    Friends.get().fromJson(JsonParser.parseString(content));
+                    Friends.get().save();
+                    reload();
+                    return true;
+                } catch (Exception _) {
+                    return false;
+                }
+            }
             return NbtUtils.fromClipboard(Friends.get());
         }
     }

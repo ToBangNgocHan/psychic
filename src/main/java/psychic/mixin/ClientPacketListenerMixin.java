@@ -19,7 +19,6 @@ import psychic.events.game.SendMessageEvent;
 import psychic.events.packets.InventoryEvent;
 import psychic.events.world.ChunkDataEvent;
 import psychic.mixininterface.IClientboundExplodePacket;
-import psychic.pathing.BaritoneUtils;
 import psychic.systems.config.Config;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.movement.Velocity;
@@ -127,7 +126,7 @@ public abstract class ClientPacketListenerMixin extends ClientCommonPacketListen
 
     @Inject(method = "sendChat", at = @At("HEAD"), cancellable = true)
     private void onSendChatMessage(String message, CallbackInfo ci, @Local(argsOnly = true, name = "content") LocalRef<String> messageRef) {
-        if (!message.startsWith(Config.get().prefix.get()) && !(BaritoneUtils.IS_AVAILABLE && message.startsWith(BaritoneUtils.getPrefix()))) {
+        if (!message.startsWith(Config.get().prefix.get())) {
             SendMessageEvent event = Psychic.EVENT_BUS.post(SendMessageEvent.get(message));
 
             if (!event.isCancelled()) {

@@ -8,7 +8,6 @@ package psychic.systems.modules.movement;
 import com.google.common.collect.Streams;
 import psychic.events.world.TickEvent;
 import psychic.mixininterface.IVec3;
-import psychic.pathing.PathManagers;
 import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
@@ -59,7 +58,6 @@ public class Step extends Module {
     );
 
     private float prevStepHeight;
-    private boolean prevPathManagerStep;
 
     public Step() {
         super(Categories.Movement, "step", "Allows you to walk up full blocks instantly.");
@@ -68,9 +66,6 @@ public class Step extends Module {
     @Override
     public void onActivate() {
         prevStepHeight = mc.player.maxUpStep();
-
-        prevPathManagerStep = PathManagers.get().getSettings().getStep().get();
-        PathManagers.get().getSettings().getStep().set(true);
     }
 
     @EventHandler
@@ -87,8 +82,6 @@ public class Step extends Module {
     @Override
     public void onDeactivate() {
         mc.player.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(prevStepHeight);
-
-        PathManagers.get().getSettings().getStep().set(prevPathManagerStep);
     }
 
     private float getHealth() {

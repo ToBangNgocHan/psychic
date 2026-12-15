@@ -7,8 +7,6 @@ package psychic.systems.modules.movement.speed.modes;
 
 import psychic.events.entity.player.PlayerMoveEvent;
 import psychic.mixininterface.IVec3;
-import psychic.systems.modules.Modules;
-import psychic.systems.modules.movement.Anchor;
 import psychic.systems.modules.movement.speed.SpeedMode;
 import psychic.systems.modules.movement.speed.SpeedModes;
 import psychic.utils.player.PlayerUtils;
@@ -30,12 +28,6 @@ public class Vanilla extends SpeedMode {
             double value = (mc.player.getEffect(MobEffects.SPEED).getAmplifier() + 1) * 0.205;
             velX += velX * value;
             velZ += velZ * value;
-        }
-
-        Anchor anchor = Modules.get().get(Anchor.class);
-        if (anchor.isActive() && anchor.controlMovement) {
-            velX = anchor.deltaX;
-            velZ = anchor.deltaZ;
         }
 
         ((IVec3) event.movement).meteor$set(velX, event.movement.y, velZ);

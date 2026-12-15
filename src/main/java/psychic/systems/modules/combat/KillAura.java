@@ -8,7 +8,6 @@ package psychic.systems.modules.combat;
 import psychic.events.packets.PacketEvent;
 import psychic.events.render.Render3DEvent;
 import psychic.events.world.TickEvent;
-import psychic.pathing.PathManagers;
 import psychic.settings.*;
 import psychic.systems.friends.Friends;
 import psychic.systems.modules.Categories;
@@ -54,6 +53,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class KillAura extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -91,6 +91,58 @@ public class KillAura extends Module {
         .description("Aims at the closest point on the target's hitbox instead of its center.")
         .defaultValue(true)
         .visible(() -> rotation.get() != RotationMode.None)
+        .build()
+    );
+
+    private final Setting<Double> aimJitter = sgGeneral.add(new DoubleSetting.Builder()
+        .name("aim-jitter")
+        .description("Subtle randomized aim offset in degrees (quantized by GCD fix) for legit-looking rotations.")
+        .defaultValue(0.0)
+        .range(0.0, 3.0)
+        .sliderRange(0.0, 2.5)
+        .visible(() -> rotation.get() != RotationMode.None)
+        .build()
+    );
+
+    private final Setting<Boolean> raycast = sgGeneral.add(new BoolSetting.Builder()
+        .name("raycast")
+        .description("Only attacks when your server rotation ray intersects the target's hitbox (LiquidBounce style).")
+        .defaultValue(false)
+        .visible(() -> rotation.get() != RotationMode.None)
+        .build()
+    );
+
+    private final Setting<HitSelectMode> hitSelect = sgGeneral.add(new EnumSetting.Builder<HitSelectMode>()
+        .name("hit-select")
+        .description("Delays hits strategically to win trades and reduce knockback (LiquidBounce / PvP HitSelect).")
+        .defaultValue(HitSelectMode.Off)
+        .build()
+    );
+
+    private final Setting<Integer> hitSelectHurtTime = sgGeneral.add(new IntSetting.Builder()
+        .name("hit-select-hurt-time")
+        .description("Maximum target hurtTime allowed when HitSelect Pause is active.")
+        .defaultValue(2)
+        .range(0, 9)
+        .sliderRange(0, 9)
+        .visible(() -> hitSelect.get() == HitSelectMode.Pause)
+        .build()
+    );
+
+    private final Setting<Boolean> failSwing = sgGeneral.add(new BoolSetting.Builder()
+        .name("fail-swing")
+        .description("Swings naturally when a target is just outside attack range to mimic legit clicking.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Double> failSwingRange = sgGeneral.add(new DoubleSetting.Builder()
+        .name("fail-swing-range")
+        .description("Maximum distance for fail-swings.")
+        .defaultValue(5.5)
+        .min(3.0)
+        .sliderMax(8.0)
+        .visible(failSwing::get)
         .build()
     );
 
@@ -163,13 +215,6 @@ public class KillAura extends Module {
         .name("only-on-look")
         .description("Only attacks when looking at an entity.")
         .defaultValue(false)
-        .build()
-    );
-
-    private final Setting<Boolean> pauseOnCombat = sgGeneral.add(new BoolSetting.Builder()
-        .name("pause-baritone")
-        .description("Freezes Baritone temporarily until you are finished attacking the entity.")
-        .defaultValue(true)
         .build()
     );
 
@@ -312,7 +357,6 @@ public class KillAura extends Module {
     private final static Set<Item> FILTER = Set.of(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SHOVEL, Items.DIAMOND_HOE, Items.MACE, Items.DIAMOND_SPEAR, Items.TRIDENT);
     private final List<Entity> targets = new ArrayList<>();
     private int switchTimer, hitTimer;
-    private boolean wasPathing = false;
     public boolean attacking, swapped;
     public static int previousSlot;
 
@@ -371,6 +415,7 @@ public class KillAura extends Module {
 
         if (targets.isEmpty()) {
             stopAttacking();
+            tryFailSwing();
             return;
         }
 
@@ -402,12 +447,14 @@ public class KillAura extends Module {
         attacking = true;
         if (rotation.get() == RotationMode.Always)
             rotateToTarget(primary);
-        if (pauseOnCombat.get() && PathManagers.get().isPathing() && !wasPathing) {
-            PathManagers.get().pause();
-            wasPathing = true;
-        }
 
-        if (delayCheck() && critCheck()) targets.forEach(this::attack);
+        if (delayCheck() && critCheck() && hitSelectCheck(primary)) {
+            for (Entity target : targets) {
+                if (!raycast.get() || rotation.get() != RotationMode.Always || isServerLookingAt(target)) {
+                    attack(target);
+                }
+            }
+        }
     }
 
     @EventHandler
@@ -421,10 +468,6 @@ public class KillAura extends Module {
         if (!attacking) return;
 
         attacking = false;
-        if (wasPathing) {
-            PathManagers.get().resume();
-            wasPathing = false;
-        }
         if (swapBack.get() && swapped) {
             InvUtils.swap(previousSlot, false);
             swapped = false;
@@ -473,6 +516,7 @@ public class KillAura extends Module {
         if (entity instanceof Player player) {
             if (player.isCreative()) return false;
             if (!Friends.get().shouldAttack(player)) return false;
+            if (Teams.isTeammate(player)) return false;
             if (AntiBot.isBot(player)) return false;
             if (shieldMode.get() == ShieldMode.Ignore && player.isBlocking()) return false;
             if (player instanceof FakePlayerEntity fakePlayer && fakePlayer.noHit) return false;
@@ -528,6 +572,9 @@ public class KillAura extends Module {
     }
 
     private void rotateToTarget(Entity target) {
+        double yaw;
+        double pitch;
+
         if (smartAim.get()) {
             Vec3 eye = mc.player.getEyePosition();
             AABB box = target.getBoundingBox();
@@ -536,9 +583,64 @@ public class KillAura extends Module {
                 Mth.clamp(eye.y, box.minY, box.maxY),
                 Mth.clamp(eye.z, box.minZ, box.maxZ)
             );
-            Rotations.rotate(Rotations.getYaw(closest), Rotations.getPitch(closest));
+            yaw = Rotations.getYaw(closest);
+            pitch = Rotations.getPitch(closest);
         } else {
-            Rotations.rotate(Rotations.getYaw(target), Rotations.getPitch(target, Target.Body));
+            yaw = Rotations.getYaw(target);
+            pitch = Rotations.getPitch(target, Target.Body);
+        }
+
+        double jitter = aimJitter.get();
+        if (jitter > 0.0) {
+            ThreadLocalRandom rng = ThreadLocalRandom.current();
+            yaw += rng.nextDouble(-jitter, jitter);
+            pitch = Mth.clamp(pitch + rng.nextDouble(-jitter * 0.6, jitter * 0.6), -90.0, 90.0);
+        }
+
+        Rotations.rotate(yaw, pitch);
+    }
+
+    private boolean isServerLookingAt(Entity target) {
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 dir = Vec3.directionFromRotation(Rotations.serverPitch, Rotations.serverYaw);
+        Vec3 end = eye.add(dir.scale(range.get() + 0.35));
+
+        double expand = target.getPickRadius() + Modules.get().get(Hitboxes.class).getEntityValue(target) + 0.08;
+        AABB box = target.getBoundingBox().inflate(expand);
+        return box.contains(eye) || box.clip(eye, end).isPresent();
+    }
+
+    private boolean hitSelectCheck(Entity primary) {
+        return switch (hitSelect.get()) {
+            case Off -> true;
+            case Pause -> !(primary instanceof LivingEntity living) || living.hurtTime <= hitSelectHurtTime.get();
+            case Reduce -> {
+                // Attack immediately when taking knockback or if enemy is close/retreating; otherwise wait briefly to win trades
+                if (mc.player.hurtTime > 0) yield true;
+                if (!(primary instanceof LivingEntity living)) yield true;
+                yield living.hurtTime == 0 && mc.player.distanceTo(primary) <= Math.max(2.6, range.get() - 0.3);
+            }
+        };
+    }
+
+    private void tryFailSwing() {
+        if (!failSwing.get() || !acceptableWeapon(mc.player.getMainHandItem())) return;
+        if (!delayCheck()) return;
+
+        double maxFailRange = Math.max(range.get(), failSwingRange.get());
+        Entity nearby = TargetUtils.get(entity -> {
+            if (entity.equals(mc.player) || entity.equals(mc.getCameraEntity())) return false;
+            if (!(entity instanceof LivingEntity living) || !living.isAlive() || living.isDeadOrDying()) return false;
+            if (!entities.get().contains(entity.getType())) return false;
+            if (entity instanceof Player p && (p.isCreative() || !Friends.get().shouldAttack(p) || Teams.isTeammate(p) || AntiBot.isBot(p))) return false;
+            double d = mc.player.distanceTo(entity);
+            return d > range.get() && d <= maxFailRange && PlayerUtils.canSeeEntity(entity);
+        }, priority.get());
+
+        if (nearby != null) {
+            if (rotation.get() == RotationMode.Always) rotateToTarget(nearby);
+            mc.player.swing(InteractionHand.MAIN_HAND);
+            hitTimer = 0;
         }
     }
 
@@ -652,4 +754,9 @@ public class KillAura extends Module {
         None
     }
 
+    public enum HitSelectMode {
+        Off,
+        Reduce,
+        Pause
+    }
 }

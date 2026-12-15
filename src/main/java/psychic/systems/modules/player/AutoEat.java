@@ -9,7 +9,6 @@ import it.unimi.dsi.fastutil.booleans.BooleanBinaryOperator;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
 import psychic.events.entity.player.ItemUseCrosshairTargetEvent;
 import psychic.events.world.TickEvent;
-import psychic.pathing.PathManagers;
 import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
@@ -66,13 +65,6 @@ public class AutoEat extends Module {
         .build()
     );
 
-    private final Setting<Boolean> pauseBaritone = sgGeneral.add(new BoolSetting.Builder()
-        .name("pause-baritone")
-        .description("Pause baritone when eating.")
-        .defaultValue(true)
-        .build()
-    );
-
     private final Setting<Boolean> searchInventory = sgGeneral.add(new BoolSetting.Builder()
         .name("search-inventory")
         .description("Search the full inventory for food, not only the hotbar.")
@@ -120,7 +112,6 @@ public class AutoEat extends Module {
     private int slot, prevSlot;
 
     private final List<Class<? extends Module>> wasAura = new ReferenceArrayList<>();
-    private boolean wasBaritone = false;
 
     public AutoEat() {
         super(Categories.Player, "auto-eat", "Automatically eats food.");
@@ -194,12 +185,6 @@ public class AutoEat extends Module {
                 }
             }
         }
-
-        // Pause baritone
-        if (pauseBaritone.get() && PathManagers.get().isPathing() && !wasBaritone) {
-            wasBaritone = true;
-            PathManagers.get().pause();
-        }
     }
 
     private void eat() {
@@ -223,12 +208,6 @@ public class AutoEat extends Module {
                     Modules.get().get(klass).enable();
                 }
             }
-        }
-
-        // Resume baritone
-        if (pauseBaritone.get() && wasBaritone) {
-            wasBaritone = false;
-            PathManagers.get().resume();
         }
     }
 

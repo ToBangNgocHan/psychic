@@ -417,7 +417,6 @@ public class BetterChat extends Module {
 
     static {
         registerCustomHead("[Meteor]", Psychic.identifier("textures/icons/chat/meteor.png"));
-        registerCustomHead("[Baritone]", Psychic.identifier("textures/icons/chat/baritone.png"));
     }
 
     public int modifyChatWidth(int width) {

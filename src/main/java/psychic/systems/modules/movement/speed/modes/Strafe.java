@@ -8,8 +8,6 @@ package psychic.systems.modules.movement.speed.modes;
 import psychic.Psychic;
 import psychic.events.entity.player.PlayerMoveEvent;
 import psychic.mixininterface.IVec3;
-import psychic.systems.modules.Modules;
-import psychic.systems.modules.movement.Anchor;
 import psychic.systems.modules.movement.speed.SpeedMode;
 import psychic.systems.modules.movement.speed.SpeedModes;
 import psychic.utils.player.PlayerUtils;
@@ -63,11 +61,6 @@ public class Strafe extends SpeedMode {
         }
 
         Vector2d change = transformStrafe(speed);
-
-        Anchor anchor = Modules.get().get(Anchor.class);
-        if (anchor.isActive() && anchor.controlMovement) {
-            change.set(anchor.deltaX, anchor.deltaZ);
-        }
 
         ((IVec3) event.movement).meteor$setXZ(change.x, change.y);
     }

@@ -33,6 +33,7 @@ import java.util.List;
 
 public class Scaffold extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
+    private final SettingGroup sgBypass = settings.createGroup("LiquidBounce Bypass");
     private final SettingGroup sgRender = settings.createGroup("Render");
 
     private final Setting<List<Block>> blocks = sgGeneral.add(new BlockListSetting.Builder()
@@ -147,6 +148,56 @@ public class Scaffold extends Module {
         .build()
     );
 
+    // LiquidBounce Bypass
+
+    private final Setting<SameYMode> sameY = sgBypass.add(new EnumSetting.Builder<SameYMode>()
+        .name("same-y")
+        .description("Locks placement Y level while moving horizontally (AutoJump automatically sprint-jumps).")
+        .defaultValue(SameYMode.Off)
+        .build()
+    );
+
+    private final Setting<Boolean> telly = sgBypass.add(new BoolSetting.Builder()
+        .name("telly")
+        .description("LiquidBounce-style Telly bridging: jumps forward and only places/rotates after a few air ticks.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Integer> tellyTicks = sgBypass.add(new IntSetting.Builder()
+        .name("telly-ticks")
+        .description("Air ticks to wait before rotating and placing in Telly mode.")
+        .defaultValue(3)
+        .range(1, 6)
+        .sliderRange(1, 6)
+        .visible(telly::get)
+        .build()
+    );
+
+    private final Setting<Boolean> eagle = sgBypass.add(new BoolSetting.Builder()
+        .name("eagle")
+        .description("Automatically sneaks at block edges while bridging for legit anti-cheat bypass.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Double> eagleEdgeDistance = sgBypass.add(new DoubleSetting.Builder()
+        .name("eagle-edge-distance")
+        .description("Distance to edge before Eagle sneaks.")
+        .defaultValue(0.25)
+        .range(0.05, 0.5)
+        .sliderRange(0.05, 0.45)
+        .visible(eagle::get)
+        .build()
+    );
+
+    private final Setting<SprintMode> sprintMode = sgBypass.add(new EnumSetting.Builder<SprintMode>()
+        .name("sprint-mode")
+        .description("Controls sprinting while scaffolding.")
+        .defaultValue(SprintMode.Allow)
+        .build()
+    );
+
     // Render
 
     private final Setting<Boolean> render = sgRender.add(new BoolSetting.Builder()
@@ -181,15 +232,77 @@ public class Scaffold extends Module {
     );
 
     private final BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
+    private Integer lockedY;
+    private int airTicks;
+    private boolean eagleSneaking;
 
     public Scaffold() {
         super(Categories.Movement, "scaffold", "Automatically places blocks under you.");
     }
 
+    @Override
+    public void onActivate() {
+        lockedY = mc.player != null ? mc.player.blockPosition().getY() - 1 : null;
+        airTicks = 0;
+        eagleSneaking = false;
+    }
+
+    @Override
+    public void onDeactivate() {
+        lockedY = null;
+        airTicks = 0;
+        if (eagleSneaking) {
+            mc.options.keyShift.setDown(false);
+            eagleSneaking = false;
+        }
+    }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (onlyOnClick.get() && !mc.options.keyUse.isDown()) return;
+        if (onlyOnClick.get() && !mc.options.keyUse.isDown()) {
+            releaseEagle();
+            return;
+        }
+
+        // Sprint control
+        if (sprintMode.get() == SprintMode.Deny || (sprintMode.get() == SprintMode.AirOnly && mc.player.onGround())) {
+            mc.player.setSprinting(false);
+        }
+
+        // Track airborne ticks for Telly & SameY
+        if (mc.player.onGround()) {
+            airTicks = 0;
+            if (!PlayerUtils.isMoving() || mc.options.keyJump.isDown() && !telly.get() && sameY.get() != SameYMode.AutoJump) {
+                lockedY = mc.player.blockPosition().getY() - 1;
+            } else if (lockedY == null || mc.player.blockPosition().getY() - 1 < lockedY) {
+                lockedY = mc.player.blockPosition().getY() - 1;
+            }
+        } else {
+            airTicks++;
+        }
+
+        // Telly / SameY AutoJump
+        if ((telly.get() || sameY.get() == SameYMode.AutoJump) && PlayerUtils.isMoving() && mc.player.onGround() && !mc.options.keyShift.isDown()) {
+            mc.player.jumpFromGround();
+        }
+
+        // Eagle edge sneak
+        if (eagle.get() && !airPlace.get()) {
+            boolean nearEdge = mc.player.onGround() && isNearBlockEdge(eagleEdgeDistance.get());
+            if (nearEdge) {
+                mc.options.keyShift.setDown(true);
+                eagleSneaking = true;
+            } else {
+                releaseEagle();
+            }
+        } else {
+            releaseEagle();
+        }
+
+        // Telly pauses placement/rotations during early jump takeoff ticks
+        if (telly.get() && !mc.player.onGround() && airTicks < tellyTicks.get()) {
+            return;
+        }
 
         Vec3 vec = mc.player.position().add(mc.player.getDeltaMovement()).add(0, -0.75, 0);
         if (airPlace.get()) {
@@ -205,11 +318,17 @@ public class Scaffold extends Module {
             }
             bp.set(pos.x, vec.y, pos.z);
         }
-        if (mc.options.keyShift.isDown() && !mc.options.keyJump.isDown() && mc.player.getY() + vec.y > -1) {
-            bp.setY(bp.getY() - 1);
-        }
-        if (bp.getY() >= mc.player.blockPosition().getY()) {
-            bp.setY(mc.player.blockPosition().getY() - 1);
+
+        // Lock Y when SameY or Telly is enabled while moving horizontally
+        if ((sameY.get() != SameYMode.Off || telly.get()) && lockedY != null && !towering() && !mc.options.keyShift.isDown()) {
+            bp.setY(lockedY);
+        } else {
+            if (mc.options.keyShift.isDown() && !eagleSneaking && !mc.options.keyJump.isDown() && mc.player.getY() + vec.y > -1) {
+                bp.setY(bp.getY() - 1);
+            }
+            if (bp.getY() >= mc.player.blockPosition().getY()) {
+                bp.setY(mc.player.blockPosition().getY() - 1);
+            }
         }
         BlockPos targetBlock = bp.immutable();
 
@@ -284,8 +403,20 @@ public class Scaffold extends Module {
         }
     }
 
+    private void releaseEagle() {
+        if (eagleSneaking) {
+            mc.options.keyShift.setDown(false);
+            eagleSneaking = false;
+        }
+    }
+
+    private boolean isNearBlockEdge(double margin) {
+        AABB box = mc.player.getBoundingBox().deflate(margin, 0, margin).move(0, -0.5, 0);
+        return Streams.stream(mc.level.getBlockCollisions(mc.player, box)).findAny().isEmpty();
+    }
+
     public boolean scaffolding() {
-        return isActive() && (!onlyOnClick.get() || (onlyOnClick.get() && mc.options.keyUse.isDown()));
+        return isActive() && !eagle.get() && (!onlyOnClick.get() || mc.options.keyUse.isDown());
     }
 
     public boolean towering() {
@@ -312,6 +443,7 @@ public class Scaffold extends Module {
         if (item.getHand() == null && !autoSwitch.get()) return false;
 
         if (BlockUtils.place(bp, item, rotate.get(), 50, renderSwing.get(), true)) {
+            if (eagleSneaking) releaseEagle();
             // Render block if was placed
             if (render.get())
                 RenderUtils.renderTickingBlock(bp.immutable(), sideColor.get(), lineColor.get(), shapeMode.get(), 0, 8, true, false);
@@ -320,4 +452,26 @@ public class Scaffold extends Module {
         return false;
     }
 
+    @Override
+    public String getInfoString() {
+        if (mc.player == null) return null;
+        int count = 0;
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (validItem(stack, bp)) count += stack.getCount();
+        }
+        return String.valueOf(count);
+    }
+
+    public enum SameYMode {
+        Off,
+        On,
+        AutoJump
+    }
+
+    public enum SprintMode {
+        Allow,
+        Deny,
+        AirOnly
+    }
 }

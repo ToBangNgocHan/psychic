@@ -12,6 +12,8 @@ import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
+import psychic.systems.modules.movement.speed.modes.GrimCollide;
+import psychic.systems.modules.movement.speed.modes.LegitHop;
 import psychic.systems.modules.movement.speed.modes.Strafe;
 import psychic.systems.modules.movement.speed.modes.Vanilla;
 import psychic.systems.modules.world.Timer;
@@ -57,6 +59,34 @@ public class Speed extends Module {
         .description("Limits your speed on servers with very strict anticheats.")
         .visible(() -> speedMode.get() == SpeedModes.Strafe)
         .defaultValue(false)
+        .build()
+    );
+
+    public final Setting<Double> grimBoost = sgGeneral.add(new DoubleSetting.Builder()
+        .name("grim-boost")
+        .description("Speed impulse per nearby colliding living entity (LiquidBounce GrimCollide).")
+        .visible(() -> speedMode.get() == SpeedModes.GrimCollide)
+        .defaultValue(0.08)
+        .range(0.01, 0.25)
+        .sliderRange(0.02, 0.16)
+        .build()
+    );
+
+    public final Setting<Double> grimExpand = sgGeneral.add(new DoubleSetting.Builder()
+        .name("grim-expand")
+        .description("Hitbox expansion radius used to detect nearby entities in GrimCollide mode.")
+        .visible(() -> speedMode.get() == SpeedModes.GrimCollide)
+        .defaultValue(1.0)
+        .range(0.2, 2.0)
+        .sliderRange(0.3, 1.5)
+        .build()
+    );
+
+    public final Setting<Boolean> legitFastFall = sgGeneral.add(new BoolSetting.Builder()
+        .name("legit-fast-fall")
+        .description("Applies a subtle downward pull after jump apex in LegitHop mode.")
+        .visible(() -> speedMode.get() == SpeedModes.LegitHop)
+        .defaultValue(true)
         .build()
     );
 
@@ -138,6 +168,8 @@ public class Speed extends Module {
         switch (mode) {
             case Vanilla -> currentMode = new Vanilla();
             case Strafe -> currentMode = new Strafe();
+            case GrimCollide -> currentMode = new GrimCollide();
+            case LegitHop -> currentMode = new LegitHop();
         }
     }
 

@@ -14,7 +14,6 @@ import psychic.events.world.TickEvent;
 import psychic.mixin.EntityMixin;
 import psychic.mixin.ServerboundMovePlayerPacketAccessor;
 import psychic.mixininterface.IVec3;
-import psychic.pathing.PathManagers;
 import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
@@ -163,9 +162,6 @@ public class Jesus extends Module {
     private int ascending = 10;
     private int swimmingTicks = 0;
 
-    private boolean prePathManagerWalkOnWater;
-    private boolean prePathManagerWalkOnLava;
-
     /**
      * {@link EntityMixin#onBubbleColumn(CallbackInfo)}
      */
@@ -173,21 +169,6 @@ public class Jesus extends Module {
 
     public Jesus() {
         super(Categories.Movement, "jesus", "Walk on liquids and powder snow like Jesus.");
-    }
-
-    @Override
-    public void onActivate() {
-        prePathManagerWalkOnWater = PathManagers.get().getSettings().getWalkOnWater().get();
-        prePathManagerWalkOnLava = PathManagers.get().getSettings().getWalkOnLava().get();
-
-        PathManagers.get().getSettings().getWalkOnWater().set(waterMode.get() == Mode.Solid);
-        PathManagers.get().getSettings().getWalkOnLava().set(lavaMode.get() == Mode.Solid);
-    }
-
-    @Override
-    public void onDeactivate() {
-        PathManagers.get().getSettings().getWalkOnWater().set(prePathManagerWalkOnWater);
-        PathManagers.get().getSettings().getWalkOnLava().set(prePathManagerWalkOnLava);
     }
 
     @EventHandler

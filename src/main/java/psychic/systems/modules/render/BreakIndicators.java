@@ -12,7 +12,6 @@ import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
-import psychic.systems.modules.world.HighwayBuilder;
 import psychic.systems.modules.world.PacketMine;
 import psychic.utils.render.color.Color;
 import psychic.utils.render.color.SettingColor;
@@ -88,25 +87,6 @@ public class BreakIndicators extends Module {
 
         if (packetMine.get() && !Modules.get().get(PacketMine.class).blocks.isEmpty()) {
             renderPacket(event, Modules.get().get(PacketMine.class).blocks);
-        }
-
-        HighwayBuilder b = Modules.get().get(HighwayBuilder.class);
-        if (!b.isActive()) return;
-
-        if (b.normalMining != null) {
-            VoxelShape voxelShape = b.normalMining.blockState.getShape(mc.level, b.normalMining.blockPos);
-            if (voxelShape.isEmpty()) return;
-
-            double normalised = Math.min(1, b.normalMining.progress());
-            renderBlock(event, voxelShape.bounds(), b.normalMining.blockPos, 1 - normalised, normalised);
-        }
-
-        if (b.packetMining != null) {
-            VoxelShape voxelShape = b.packetMining.blockState.getShape(mc.level, b.packetMining.blockPos);
-            if (voxelShape.isEmpty()) return;
-
-            double normalised = Math.min(1, b.packetMining.progress());
-            renderBlock(event, voxelShape.bounds(), b.packetMining.blockPos, 1 - normalised, normalised);
         }
     }
 

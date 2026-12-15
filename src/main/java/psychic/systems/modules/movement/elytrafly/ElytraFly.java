@@ -20,7 +20,6 @@ import psychic.systems.modules.movement.elytrafly.modes.Packet;
 import psychic.systems.modules.movement.elytrafly.modes.Pitch40;
 import psychic.systems.modules.movement.elytrafly.modes.Vanilla;
 import psychic.systems.modules.player.ChestSwap;
-import psychic.systems.modules.player.Rotation;
 import psychic.systems.modules.render.Freecam;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.component.DataComponents;
@@ -215,10 +214,10 @@ public class ElytraFly extends Module {
         .build()
     );
 
-    public final Setting<Rotation.LockMode> yawLockMode = sgGeneral.add(new EnumSetting.Builder<Rotation.LockMode>()
+    public final Setting<LockMode> yawLockMode = sgGeneral.add(new EnumSetting.Builder<LockMode>()
         .name("yaw-lock")
         .description("Whether to enable yaw lock or not")
-        .defaultValue(Rotation.LockMode.Smart)
+        .defaultValue(LockMode.Smart)
         .visible(() -> flightMode.get() == ElytraFlightModes.Bounce)
         .build()
     );
@@ -229,7 +228,7 @@ public class ElytraFly extends Module {
         .defaultValue(0)
         .range(0, 360)
         .sliderRange(0, 360)
-        .visible(() -> flightMode.get() == ElytraFlightModes.Bounce && yawLockMode.get() == Rotation.LockMode.Simple)
+        .visible(() -> flightMode.get() == ElytraFlightModes.Bounce && yawLockMode.get() == LockMode.Simple)
         .build()
     );
 
@@ -582,5 +581,11 @@ public class ElytraFly extends Module {
     public enum AutoPilotMode {
         Vanilla,
         Pitch40
+    }
+
+    public enum LockMode {
+        Smart,
+        Simple,
+        None
     }
 }

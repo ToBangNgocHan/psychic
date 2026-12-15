@@ -8,6 +8,7 @@ package psychic.systems.modules.combat;
 
 import psychic.events.packets.PacketEvent;
 import psychic.events.world.TickEvent;
+import psychic.mixin.ServerboundMovePlayerPacketAccessor;
 import psychic.mixininterface.IServerboundMovePlayerPacket;
 import psychic.mixininterface.IVec3;
 import psychic.settings.*;
@@ -83,6 +84,14 @@ public class Criticals extends Module {
 
     @EventHandler
     private void onSendPacket(PacketEvent.Send event) {
+        if (mc.player == null) return;
+
+        if (mode.get() == Mode.NoGround && event.packet instanceof ServerboundMovePlayerPacket movePacket
+            && ((IServerboundMovePlayerPacket) movePacket).meteor$getTag() != 1337) {
+            ((ServerboundMovePlayerPacketAccessor) movePacket).meteor$setOnGround(false);
+            return;
+        }
+
         if (event.packet instanceof ServerboundAttackPacket(int entityId)) {
             if (mace.get() && mc.player.getMainHandItem().getItem() instanceof MaceItem) {
                 if (mc.player.isFallFlying()) return;
@@ -91,6 +100,16 @@ public class Criticals extends Module {
                 sendPacket(1.501 + extraHeight.get());
                 sendPacket(0);
             } else {
+                if (mode.get() == Mode.Grim) {
+                    if (!mc.player.onGround() && !mc.player.isInWater() && !mc.player.isInLava() && !mc.player.onClimbable()) {
+                        Entity entity = mc.level.getEntity(entityId);
+                        if (entity instanceof LivingEntity && (entity == Modules.get().get(KillAura.class).getTarget() || !ka.get())) {
+                            sendPacket(-1e-4);
+                        }
+                    }
+                    return;
+                }
+
                 if (skipCrit()) return;
 
                 Entity entity = mc.level.getEntity(entityId);
@@ -128,9 +147,11 @@ public class Criticals extends Module {
                             event.cancel();
                         }
                     }
+                    default -> {
+                    }
                 }
             }
-        } else if (event.packet instanceof ServerboundSwingPacket serverboundSwingPacket && mode.get() != Mode.Packet) {
+        } else if (event.packet instanceof ServerboundSwingPacket serverboundSwingPacket && (mode.get() == Mode.Jump || mode.get() == Mode.MiniJump)) {
             if (skipCrit()) return;
 
             if (sendPackets && swingPacket == null) {
@@ -196,6 +217,8 @@ public class Criticals extends Module {
     public enum Mode {
         None,
         Packet,
+        Grim,
+        NoGround,
         UpdatedNCP,
         OldNCP,
         Jump,

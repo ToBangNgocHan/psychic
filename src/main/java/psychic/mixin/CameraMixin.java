@@ -10,15 +10,12 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import psychic.Psychic;
 import psychic.events.render.GetFovEvent;
-import psychic.mixininterface.ICamera;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.CameraTweaks;
 import psychic.systems.modules.render.FreeLook;
 import psychic.systems.modules.render.Freecam;
 import psychic.systems.modules.render.NoRender;
-import psychic.systems.modules.world.HighwayBuilder;
 import net.minecraft.client.Camera;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -31,17 +28,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(Camera.class)
-public abstract class CameraMixin implements ICamera {
+public abstract class CameraMixin {
     @Shadow
     private boolean detached;
-
-    @Shadow
-    private float yRot;
-    @Shadow
-    private float xRot;
-
-    @Shadow
-    protected abstract void setRotation(float yRot, float xRot);
 
     @Inject(method = "getFluidInCamera", at = @At("HEAD"), cancellable = true)
     private void getSubmergedFluidState(CallbackInfoReturnable<FogType> cir) {
@@ -89,9 +78,6 @@ public abstract class CameraMixin implements ICamera {
         if (freecam.isActive()) {
             args.set(0, (float) freecam.getYaw(partialTicks));
             args.set(1, (float) freecam.getPitch(partialTicks));
-        } else if (Modules.get().isActive(HighwayBuilder.class)) {
-            args.set(0, yRot);
-            args.set(1, xRot);
         } else if (freeLook.isActive()) {
             args.set(0, freeLook.cameraYaw);
             args.set(1, freeLook.cameraPitch);
@@ -109,10 +95,5 @@ public abstract class CameraMixin implements ICamera {
     @ModifyReturnValue(method = "calculateFov", at = @At("RETURN"))
     private float modifyFov(float original) {
         return Psychic.EVENT_BUS.post(GetFovEvent.get(original)).fov;
-    }
-
-    @Override
-    public void meteor$setRot(double yaw, double pitch) {
-        setRotation((float) yaw, (float) Mth.clamp(pitch, -90, 90));
     }
 }

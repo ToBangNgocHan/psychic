@@ -13,7 +13,6 @@ import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.Xray;
-import psychic.systems.modules.world.InfinityMiner;
 import psychic.utils.Utils;
 import psychic.utils.misc.ListMode;
 import psychic.utils.player.InvUtils;
@@ -127,8 +126,6 @@ public class AutoTool extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (Modules.get().isActive(InfinityMiner.class)) return;
-
         if (switchBack.get() && !mc.options.keyAttack.isDown() && wasPressed && InvUtils.previousSlot != -1) {
             InvUtils.swapBack();
             wasPressed = false;
@@ -147,7 +144,6 @@ public class AutoTool extends Module {
 
     @EventHandler(priority = EventPriority.HIGH)
     private void onStartBreakingBlock(StartBreakingBlockEvent event) {
-        if (Modules.get().isActive(InfinityMiner.class)) return;
         if (mc.player.isCreative()) return;
 
         // Get blockState

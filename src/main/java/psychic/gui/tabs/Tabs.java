@@ -7,7 +7,6 @@ package psychic.gui.tabs;
 
 import it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap;
 import psychic.gui.tabs.builtin.*;
-import psychic.pathing.PathManagers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +24,6 @@ public class Tabs {
         add(new GuiTab());
         add(new HudTab());
         add(new FriendsTab());
-
-        if (PathManagers.get().getSettings().get().sizeGroups() > 0) {
-            add(new PathManagerTab());
-        }
     }
 
     public static void add(Tab tab) {

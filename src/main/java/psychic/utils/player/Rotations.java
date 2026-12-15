@@ -30,6 +30,8 @@ public class Rotations {
     public static float serverPitch;
     public static int rotationTimer;
     private static float preYaw, prePitch;
+    private static float lastSentYaw, lastSentPitch;
+    private static boolean hasLastSent = false;
     private static int i = 0;
 
     private static Rotation lastRotation;
@@ -48,12 +50,12 @@ public class Rotations {
         Rotation rotation = rotationPool.get();
         rotation.set(yaw, pitch, priority, clientSide, callback);
 
-        int i = 0;
-        for (; i < rotations.size(); i++) {
-            if (priority > rotations.get(i).priority) break;
+        int idx = 0;
+        for (; idx < rotations.size(); idx++) {
+            if (priority > rotations.get(idx).priority) break;
         }
 
-        rotations.add(i, rotation);
+        rotations.add(idx, rotation);
     }
 
     public static void rotate(double yaw, double pitch, int priority, Runnable callback) {
@@ -70,6 +72,72 @@ public class Rotations {
 
     public static void rotate(double yaw, double pitch) {
         rotate(yaw, pitch, 0, null);
+    }
+
+    // LiquidBounce-style GCD quantization & smoothing
+
+    public static float getGcdStep() {
+        double sensitivity = mc != null && mc.options != null ? mc.options.sensitivity().get() : 0.5;
+        double f = sensitivity * 0.6 + 0.2;
+        return (float) (f * f * f * 1.2);
+    }
+
+    public static float[] applyLiquidBounceFiltering(double targetYaw, double targetPitch) {
+        float baseYaw = hasLastSent ? lastSentYaw : (mc.player != null ? mc.player.getYRot() : (float) targetYaw);
+        float basePitch = hasLastSent ? lastSentPitch : (mc.player != null ? mc.player.getXRot() : (float) targetPitch);
+
+        float deltaYaw = Mth.wrapDegrees((float) targetYaw - baseYaw);
+        float deltaPitch = Mth.clamp((float) targetPitch, -90f, 90f) - basePitch;
+
+        Config cfg = Config.get();
+        if (cfg != null && cfg.rotationSmoothMode.get() != Config.RotationSmoothMode.Instant) {
+            float maxTurn = cfg.rotationTurnSpeed.get().floatValue();
+            double angleDist = Math.hypot(deltaYaw, deltaPitch);
+
+            if (angleDist > 0.001) {
+                double step;
+                if (cfg.rotationSmoothMode.get() == Config.RotationSmoothMode.Sigmoid) {
+                    // Smooth S-curve acceleration/deceleration inspired by LiquidBounce AngleSmoothMode
+                    double norm = Math.min(1.0, angleDist / 180.0);
+                    double factor = 1.0 / (1.0 + Math.exp(-6.0 * (norm - 0.35)));
+                    step = Math.min(angleDist, Math.max(maxTurn * 0.2, maxTurn * factor));
+                } else {
+                    step = Math.min(angleDist, maxTurn);
+                }
+
+                float ratio = (float) (step / angleDist);
+                deltaYaw *= ratio;
+                deltaPitch *= ratio;
+            }
+        }
+
+        if (cfg != null && cfg.rotationGcdFix.get()) {
+            float gcd = getGcdStep();
+            if (gcd > 1e-6f) {
+                deltaYaw -= deltaYaw % gcd;
+                deltaPitch -= deltaPitch % gcd;
+            }
+        }
+
+        float finalYaw = baseYaw + deltaYaw;
+        float finalPitch = Mth.clamp(basePitch + deltaPitch, -90f, 90f);
+        return new float[]{finalYaw, finalPitch};
+    }
+
+    public static boolean shouldCorrectMovement() {
+        if (!rotating || mc.player == null) return false;
+        Config cfg = Config.get();
+        return cfg != null && cfg.movementCorrection.get() != Config.MovementCorrectionMode.Off;
+    }
+
+    public static boolean isSilentMovementCorrection() {
+        if (!rotating || mc.player == null) return false;
+        Config cfg = Config.get();
+        return cfg != null && cfg.movementCorrection.get() == Config.MovementCorrectionMode.Silent;
+    }
+
+    public static float getMovementYaw(float originalYaw) {
+        return shouldCorrectMovement() ? serverYaw : originalYaw;
     }
 
     private static void resetLastRotation() {
@@ -91,6 +159,10 @@ public class Rotations {
             resetLastRotation();
 
             Rotation rotation = rotations.get(i);
+            float[] filtered = applyLiquidBounceFiltering(rotation.yaw, rotation.pitch);
+            rotation.yaw = filtered[0];
+            rotation.pitch = filtered[1];
+
             setupMovementPacketRotation(rotation);
 
             if (rotations.size() > 1) rotationPool.free(rotation);
@@ -106,12 +178,22 @@ public class Rotations {
 
                 lastRotationTimer++;
             }
+        } else {
+            rotating = false;
+            if (mc.player != null) {
+                lastSentYaw = mc.player.getYRot();
+                lastSentPitch = mc.player.getXRot();
+                hasLastSent = true;
+            }
         }
     }
 
     private static void setupMovementPacketRotation(Rotation rotation) {
         setClientRotation(rotation);
         setCamRotation(rotation.yaw, rotation.pitch);
+        lastSentYaw = (float) rotation.yaw;
+        lastSentPitch = (float) rotation.pitch;
+        hasLastSent = true;
     }
 
     private static void setClientRotation(Rotation rotation) {
@@ -135,8 +217,15 @@ public class Rotations {
 
             for (; i < rotations.size(); i++) {
                 Rotation rotation = rotations.get(i);
+                float[] filtered = applyLiquidBounceFiltering(rotation.yaw, rotation.pitch);
+                rotation.yaw = filtered[0];
+                rotation.pitch = filtered[1];
 
                 setCamRotation(rotation.yaw, rotation.pitch);
+                lastSentYaw = (float) rotation.yaw;
+                lastSentPitch = (float) rotation.pitch;
+                hasLastSent = true;
+
                 if (rotation.clientSide) setClientRotation(rotation);
                 rotation.sendPacket();
                 if (rotation.clientSide) resetPreRotation();

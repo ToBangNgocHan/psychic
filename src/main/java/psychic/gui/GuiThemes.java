@@ -7,6 +7,7 @@ package psychic.gui;
 
 import psychic.Psychic;
 import psychic.gui.themes.meteor.MeteorGuiTheme;
+import psychic.systems.config.ConfigManager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 
@@ -17,9 +18,9 @@ import java.util.List;
 import java.util.ListIterator;
 
 public class GuiThemes {
-    private static final File FOLDER = new File(Psychic.FOLDER, "gui");
-    private static final File THEMES_FOLDER = new File(FOLDER, "themes");
-    private static final File FILE = new File(FOLDER, "gui.nbt");
+    private static final File LEGACY_FOLDER = new File(Psychic.FOLDER, "gui");
+    private static final File LEGACY_THEMES_FOLDER = new File(LEGACY_FOLDER, "themes");
+    private static final File LEGACY_FILE = new File(LEGACY_FOLDER, "gui.nbt");
 
     private static final List<GuiTheme> themes = new ArrayList<>();
     private static GuiTheme theme;
@@ -32,16 +33,6 @@ public class GuiThemes {
     }
 
     public static void postInit() {
-        if (FILE.exists()) {
-            try {
-                CompoundTag tag = NbtIo.read(FILE.toPath());
-
-                if (tag != null) select(tag.getStringOr("currentTheme", ""));
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-
         if (theme == null) select("Psychic");
     }
 
@@ -60,37 +51,11 @@ public class GuiThemes {
     }
 
     public static void select(String name) {
-        // Find theme with the provided name
-        GuiTheme theme = null;
-
         for (GuiTheme t : themes) {
             if (t.name.equals(name)) {
-                theme = t;
-                break;
+                GuiThemes.theme = t;
+                return;
             }
-        }
-
-        if (theme != null) {
-            // Save current theme
-            saveTheme();
-
-            // Select new theme
-            GuiThemes.theme = theme;
-
-            // Load new theme
-            try {
-                File file = new File(THEMES_FOLDER, get().name + ".nbt");
-
-                if (file.exists()) {
-                    CompoundTag tag = NbtIo.read(file.toPath());
-                    if (tag != null) get().fromTag(tag);
-                }
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-
-            // Save global gui settings with the new theme
-            saveGlobal();
         }
     }
 
@@ -108,35 +73,74 @@ public class GuiThemes {
         return names;
     }
 
-    // Saving
+    // Unified serialization into config.json
 
-    private static void saveTheme() {
-        if (get() != null) {
-            try {
-                CompoundTag tag = get().toTag();
+    public static CompoundTag toTag() {
+        CompoundTag tag = new CompoundTag();
 
-                THEMES_FOLDER.mkdirs();
-                NbtIo.write(tag, new File(THEMES_FOLDER, get().name + ".nbt").toPath());
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
+        if (theme != null) tag.putString("currentTheme", theme.name);
+
+        CompoundTag themesTag = new CompoundTag();
+        for (GuiTheme t : themes) {
+            CompoundTag tTag = t.toTag();
+            if (tTag != null) themesTag.put(t.name, tTag);
         }
+        tag.put("themes", themesTag);
+
+        return tag;
     }
 
-    private static void saveGlobal() {
-        try {
-            CompoundTag tag = new CompoundTag();
-            tag.putString("currentTheme", get().name);
+    public static void fromTag(CompoundTag tag) {
+        if (tag == null) return;
 
-            FOLDER.mkdirs();
-            NbtIo.write(tag, FILE.toPath());
-        } catch (IOException e) {
-            e.printStackTrace();
+        if (tag.contains("themes")) {
+            CompoundTag themesTag = tag.getCompoundOrEmpty("themes");
+            for (GuiTheme t : themes) {
+                if (themesTag.contains(t.name)) {
+                    t.fromTag(themesTag.getCompoundOrEmpty(t.name));
+                }
+            }
         }
+
+        String current = tag.getStringOr("currentTheme", "");
+        if (!current.isEmpty()) select(current);
+        if (theme == null && !themes.isEmpty()) theme = themes.getFirst();
+    }
+
+    public static boolean migrateLegacyNbt() {
+        boolean migrated = false;
+
+        for (GuiTheme t : themes) {
+            File themeFile = new File(LEGACY_THEMES_FOLDER, t.name + ".nbt");
+            if (themeFile.exists()) {
+                try {
+                    CompoundTag tag = NbtIo.read(themeFile.toPath());
+                    if (tag != null) {
+                        t.fromTag(tag);
+                        migrated = true;
+                    }
+                } catch (IOException e) {
+                    Psychic.LOG.error("Error migrating legacy theme '{}'", t.name, e);
+                }
+            }
+        }
+
+        if (LEGACY_FILE.exists()) {
+            try {
+                CompoundTag tag = NbtIo.read(LEGACY_FILE.toPath());
+                if (tag != null) {
+                    select(tag.getStringOr("currentTheme", ""));
+                    migrated = true;
+                }
+            } catch (IOException e) {
+                Psychic.LOG.error("Error migrating legacy gui.nbt", e);
+            }
+        }
+
+        return migrated;
     }
 
     public static void save() {
-        saveTheme();
-        saveGlobal();
+        ConfigManager.save();
     }
 }

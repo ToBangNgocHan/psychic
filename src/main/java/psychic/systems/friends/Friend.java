@@ -47,6 +47,10 @@ public class Friend implements ISerializable<Friend>, Comparable<Friend> {
         return name;
     }
 
+    public @Nullable UUID getId() {
+        return id;
+    }
+
     public PlayerHeadTexture getHead() {
         return headTexture != null ? headTexture : PlayerHeadUtils.STEVE_HEAD;
     }

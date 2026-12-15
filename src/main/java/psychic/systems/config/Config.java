@@ -28,6 +28,7 @@ public class Config extends System<Config> {
 
     private final SettingGroup sgVisual = settings.createGroup("Visual");
     private final SettingGroup sgModules = settings.createGroup("Modules");
+    private final SettingGroup sgRotations = settings.createGroup("Rotations");
     private final SettingGroup sgChat = settings.createGroup("Chat");
     private final SettingGroup sgMisc = settings.createGroup("Misc");
 
@@ -150,14 +151,49 @@ public class Config extends System<Config> {
         .build()
     );
 
-    // Misc
+    // Rotations (LiquidBounce-style)
 
-    public final Setting<Integer> rotationHoldTicks = sgMisc.add(new IntSetting.Builder()
+    public final Setting<Integer> rotationHoldTicks = sgRotations.add(new IntSetting.Builder()
         .name("rotation-hold")
-        .description("Hold long to hold server side rotation when not sending any packets.")
+        .description("How long to hold server side rotation when not sending any packets.")
         .defaultValue(4)
+        .min(0)
+        .sliderMax(20)
         .build()
     );
+
+    public final Setting<Boolean> rotationGcdFix = sgRotations.add(new BoolSetting.Builder()
+        .name("gcd-fix")
+        .description("Quantizes server rotations to exact Minecraft mouse sensitivity steps (anti-cheat GCD bypass).")
+        .defaultValue(true)
+        .build()
+    );
+
+    public final Setting<RotationSmoothMode> rotationSmoothMode = sgRotations.add(new EnumSetting.Builder<RotationSmoothMode>()
+        .name("smooth-mode")
+        .description("How server rotations transition toward targets.")
+        .defaultValue(RotationSmoothMode.Instant)
+        .build()
+    );
+
+    public final Setting<Double> rotationTurnSpeed = sgRotations.add(new DoubleSetting.Builder()
+        .name("turn-speed")
+        .description("Maximum rotation turn speed in degrees per tick when smoothing is enabled.")
+        .defaultValue(60.0)
+        .range(5.0, 180.0)
+        .sliderRange(10.0, 180.0)
+        .visible(() -> rotationSmoothMode.get() != RotationSmoothMode.Instant)
+        .build()
+    );
+
+    public final Setting<MovementCorrectionMode> movementCorrection = sgRotations.add(new EnumSetting.Builder<MovementCorrectionMode>()
+        .name("movement-correction")
+        .description("Corrects movement direction to align with server-side rotations (Silent keeps camera-relative WASD).")
+        .defaultValue(MovementCorrectionMode.Off)
+        .build()
+    );
+
+    // Misc
 
     public final Setting<Boolean> useTeamColor = sgMisc.add(new BoolSetting.Builder()
         .name("use-team-color")
@@ -205,5 +241,17 @@ public class Config extends System<Config> {
         List<String> list = new ArrayList<>();
         for (Tag item : tag.getListOrEmpty(key)) list.add(item.asString().orElse(""));
         return list;
+    }
+
+    public enum RotationSmoothMode {
+        Instant,
+        Linear,
+        Sigmoid
+    }
+
+    public enum MovementCorrectionMode {
+        Off,
+        Strict,
+        Silent
     }
 }

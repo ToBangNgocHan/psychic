@@ -6,12 +6,12 @@
 package psychic.systems.modules.movement;
 
 import it.unimi.dsi.fastutil.floats.FloatPredicate;
+import psychic.events.game.GameLeftEvent;
 import psychic.events.packets.PacketEvent;
 import psychic.events.world.TickEvent;
 import psychic.mixin.ServerboundMovePlayerPacketAccessor;
 import psychic.mixininterface.IServerboundMovePlayerPacket;
 import psychic.mixininterface.IVec3;
-import psychic.pathing.PathManagers;
 import psychic.settings.BoolSetting;
 import psychic.settings.EnumSetting;
 import psychic.settings.Setting;
@@ -40,6 +40,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class NoFall extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -71,7 +74,7 @@ public class NoFall extends Module {
         .name("anchor")
         .description("Centers the player and reduces movement when using bucket or air place mode.")
         .defaultValue(true)
-        .visible(() -> mode.get() != Mode.Packet)
+        .visible(() -> mode.get() == Mode.Place || mode.get() == Mode.AirPlace)
         .build()
     );
 
@@ -92,7 +95,9 @@ public class NoFall extends Module {
     private boolean placedWater;
     private BlockPos targetPos;
     private int timer;
-    private boolean prePathManagerNoFall;
+    private final List<ServerboundMovePlayerPacket> blinkPackets = new ArrayList<>();
+    private boolean blinking;
+    private boolean flushingBlink;
 
     public NoFall() {
         super(Categories.Movement, "no-fall", "Attempts to prevent you from taking fall damage.");
@@ -100,15 +105,22 @@ public class NoFall extends Module {
 
     @Override
     public void onActivate() {
-        prePathManagerNoFall = PathManagers.get().getSettings().getNoFall().get();
-        if (mode.get() == Mode.Packet) PathManagers.get().getSettings().getNoFall().set(true);
-
         placedWater = false;
+        blinkPackets.clear();
+        blinking = false;
+        flushingBlink = false;
     }
 
     @Override
     public void onDeactivate() {
-        PathManagers.get().getSettings().getNoFall().set(prePathManagerNoFall);
+        flushBlinkPackets();
+    }
+
+    @EventHandler
+    private void onGameLeft(GameLeftEvent event) {
+        blinkPackets.clear();
+        blinking = false;
+        flushingBlink = false;
     }
 
     @EventHandler
@@ -116,10 +128,29 @@ public class NoFall extends Module {
         if (mc.player == null) return;
         if (pauseOnMace.get() && mc.player.getMainHandItem().getItem() instanceof MaceItem) return;
         if (mc.player.getAbilities().instabuild
-            || !(event.packet instanceof ServerboundMovePlayerPacket)
-            || mode.get() != Mode.Packet
+            || !(event.packet instanceof ServerboundMovePlayerPacket movePacket)
             || ((IServerboundMovePlayerPacket) event.packet).meteor$getTag() == 1337) return;
 
+        if (mode.get() == Mode.NoGround) {
+            ((ServerboundMovePlayerPacketAccessor) movePacket).meteor$setOnGround(false);
+            return;
+        }
+
+        if (mode.get() == Mode.Blink) {
+            if (flushingBlink) return;
+
+            if (!mc.player.onGround() && !mc.player.isFallFlying() && mc.player.fallDistance > 2.0f && hasSolidGroundBelow()) {
+                blinking = true;
+                ((ServerboundMovePlayerPacketAccessor) movePacket).meteor$setOnGround(true);
+                blinkPackets.add(movePacket);
+                event.cancel();
+            } else if (blinking) {
+                flushBlinkPackets();
+            }
+            return;
+        }
+
+        if (mode.get() != Mode.Packet) return;
 
         if (!Modules.get().isActive(Flight.class)) {
             if (mc.player.isFallFlying()) return;
@@ -128,6 +159,36 @@ public class NoFall extends Module {
         } else {
             ((ServerboundMovePlayerPacketAccessor) event.packet).meteor$setOnGround(true);
         }
+    }
+
+    private boolean hasSolidGroundBelow() {
+        if (mc.level == null || mc.player == null) return false;
+        BlockPos.MutableBlockPos pos = mc.player.blockPosition().mutable();
+        int minY = Math.max(mc.level.getMinY(), pos.getY() - 24);
+        while (pos.getY() >= minY) {
+            if (!mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty()) return true;
+            pos.move(0, -1, 0);
+        }
+        return false;
+    }
+
+    private void flushBlinkPackets() {
+        if (blinkPackets.isEmpty()) {
+            blinking = false;
+            return;
+        }
+        if (mc.getConnection() != null) {
+            flushingBlink = true;
+            try {
+                for (ServerboundMovePlayerPacket packet : blinkPackets) {
+                    mc.getConnection().send(packet);
+                }
+            } finally {
+                flushingBlink = false;
+            }
+        }
+        blinkPackets.clear();
+        blinking = false;
     }
 
     @EventHandler
@@ -230,6 +291,8 @@ public class NoFall extends Module {
 
     public enum Mode {
         Packet,
+        Blink,
+        NoGround,
         AirPlace,
         Place
     }

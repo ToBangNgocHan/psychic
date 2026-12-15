@@ -10,9 +10,8 @@ import psychic.events.entity.player.InteractBlockEvent;
 import psychic.events.entity.player.StartBreakingBlockEvent;
 import psychic.gui.widgets.containers.WHorizontalList;
 import psychic.gui.widgets.pressable.WButton;
-import psychic.systems.modules.Modules;
-import psychic.systems.modules.render.marker.Marker;
 import psychic.utils.Utils;
+import psychic.utils.player.ChatUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -45,7 +44,7 @@ public class WBlockPosEdit extends WHorizontalList {
             WButton click = add(theme.button("Click")).expandX().widget();
             click.action = () -> {
                 String sb = "Click!\nRight click to pick a new position.\nLeft click to cancel.";
-                Modules.get().get(Marker.class).info(sb);
+                ChatUtils.info(sb);
 
                 clicking = true;
                 Psychic.EVENT_BUS.subscribe(this);

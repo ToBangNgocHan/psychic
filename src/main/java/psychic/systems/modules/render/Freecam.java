@@ -14,7 +14,6 @@ import psychic.events.meteor.MouseScrollEvent;
 import psychic.events.packets.PacketEvent;
 import psychic.events.world.ChunkOcclusionEvent;
 import psychic.events.world.TickEvent;
-import psychic.pathing.PathManagers;
 import psychic.settings.BoolSetting;
 import psychic.settings.DoubleSetting;
 import psychic.settings.Setting;
@@ -29,7 +28,6 @@ import psychic.utils.misc.input.KeyAction;
 import psychic.utils.player.Rotations;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
@@ -37,17 +35,14 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.*;
-import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
-import org.jspecify.annotations.Nullable;
 import com.mojang.blaze3d.platform.InputConstants;
 
 public class Freecam extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
-    private final SettingGroup sgPathing = settings.createGroup("Pathing");
 
     private final Setting<Double> speed = sgGeneral.add(new DoubleSetting.Builder()
         .name("speed")
@@ -123,20 +118,6 @@ public class Freecam extends Module {
         .build()
     );
 
-    private final Setting<Boolean> baritoneClick = sgPathing.add(new BoolSetting.Builder()
-        .name("click-to-path")
-        .description("Sets a pathfinding goal to any block/entity you click at.")
-        .defaultValue(false)
-        .build()
-    );
-
-    private final Setting<Boolean> requireDoubleClick = sgPathing.add(new BoolSetting.Builder()
-        .name("double-click")
-        .description("Require two clicks to start pathing.")
-        .defaultValue(false)
-        .build()
-    );
-
     public final Vector3d pos = new Vector3d();
     public final Vector3d prevPos = new Vector3d();
 
@@ -150,8 +131,6 @@ public class Freecam extends Module {
     private boolean bobView;
 
     private boolean forward, backward, right, left, up, down, isSneaking;
-
-    private long clickTs = 0;
 
     public Freecam() {
         super(Categories.Render, "freecam", "Allows the camera to move away from the player.");
@@ -311,70 +290,9 @@ public class Freecam extends Module {
         if (onInput(event.key(), event.action)) event.cancel();
     }
 
-    @Nullable
-    private BlockPos rayCastEntity(Vec3 posVec, Vec3 max, short maxDist) {
-        EntityHitResult res = ProjectileUtil.getEntityHitResult(
-            mc.player,
-            posVec,
-            max,
-            AABB.encapsulatingFullBlocks(BlockPos.containing(posVec.x, posVec.y, posVec.z), BlockPos.containing(max.x, max.y, max.z)),
-            _ -> true,
-            maxDist
-        );
-
-        if (res == null) return null;
-
-        Vec3 vec = res.getLocation();
-
-        return BlockPos.containing(vec.x, vec.y, vec.z);
-    }
-
-    @Nullable
-    private BlockPos rayCastBlock(Vec3 posVec, Vec3 max) {
-        ClipContext ctx = new ClipContext(
-            posVec,
-            max,
-            ClipContext.Block.VISUAL,
-            ClipContext.Fluid.SOURCE_ONLY,
-            CollisionContext.empty()
-        );
-
-        BlockHitResult res = mc.level.clip(ctx);
-        if (res.getType() == HitResult.Type.MISS) return null;
-
-        // Don't move inside block
-        return res.getBlockPos().offset(res.getDirection().getUnitVec3i());
-    }
-
-    private void setGoal() {
-        long prevClick = clickTs;
-        clickTs = System.currentTimeMillis();
-
-        if (requireDoubleClick.get() && clickTs - prevClick > 500) return;
-
-        Camera cam = mc.gameRenderer.mainCamera();
-        Vec3 posVec = cam.position();
-        Vec3 lookVec = Vec3.directionFromRotation(cam.xRot(), cam.yRot());
-        short maxDist = 256;
-        Vec3 max = posVec.add(lookVec.scale(maxDist));
-
-        BlockPos pos = rayCastEntity(posVec, max, maxDist);
-        if (pos == null) {
-            pos = rayCastBlock(posVec, max);
-        }
-
-        if (pos == null) return;
-
-        PathManagers.get().moveTo(pos);
-    }
-
     @EventHandler(priority = EventPriority.HIGH)
     private void onMouseClick(MouseClickEvent event) {
         if (checkGuiMove()) return;
-
-        if (baritoneClick.get() && event.action == KeyAction.Press && mc.options.keyAttack.matchesMouse(event.click)) {
-            setGoal();
-        }
 
         if (onInput(event.button(), event.action)) event.cancel();
     }

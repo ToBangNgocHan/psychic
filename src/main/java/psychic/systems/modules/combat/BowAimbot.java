@@ -6,7 +6,6 @@
 package psychic.systems.modules.combat;
 
 import psychic.events.world.TickEvent;
-import psychic.pathing.PathManagers;
 import psychic.settings.*;
 import psychic.systems.friends.Friends;
 import psychic.systems.modules.Categories;
@@ -70,15 +69,6 @@ public class BowAimbot extends Module {
         .build()
     );
 
-
-    private final Setting<Boolean> pauseOnCombat = sgGeneral.add(new BoolSetting.Builder()
-        .name("pause-on-combat")
-        .description("Freezes Baritone temporarily until you released the bow.")
-        .defaultValue(false)
-        .build()
-    );
-
-    private boolean wasPathing;
     private Entity target;
 
     public BowAimbot() {
@@ -88,7 +78,6 @@ public class BowAimbot extends Module {
     @Override
     public void onDeactivate() {
         target = null;
-        wasPathing = false;
     }
 
     @EventHandler
@@ -112,20 +101,9 @@ public class BowAimbot extends Module {
             return !(entity instanceof Animal animal) || babies.get() || !animal.isBaby();
         }, priority.get());
 
-        if (target == null) {
-            if (wasPathing) {
-                PathManagers.get().resume();
-                wasPathing = false;
-            }
-            return;
-        }
+        if (target == null) return;
 
         if (mc.options.keyUse.isDown() && itemInHand()) {
-            if (pauseOnCombat.get() && PathManagers.get().isPathing() && !wasPathing) {
-                PathManagers.get().pause();
-                wasPathing = true;
-            }
-
             aim();
         }
     }

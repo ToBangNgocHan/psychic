@@ -5,6 +5,7 @@
 
 package psychic.systems.modules.movement;
 
+import psychic.events.game.GameLeftEvent;
 import psychic.events.packets.PacketEvent;
 import psychic.events.world.TickEvent;
 import psychic.mixin.ClientboundSetEntityMotionPacketAccessor;
@@ -12,14 +13,22 @@ import psychic.mixininterface.IVec3;
 import psychic.settings.BoolSetting;
 import psychic.settings.DoubleSetting;
 import psychic.settings.EnumSetting;
+import psychic.settings.IntSetting;
 import psychic.settings.Setting;
 import psychic.settings.SettingGroup;
+import psychic.systems.friends.Friends;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
+import psychic.systems.modules.combat.AntiBot;
+import psychic.systems.modules.combat.Teams;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 public class Velocity extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -44,7 +53,7 @@ public class Velocity extends Module {
         .description("How much horizontal knockback you will take.")
         .defaultValue(0)
         .sliderMax(1)
-        .visible(() -> knockback.get() && knockbackMode.get() == KnockbackMode.Standard)
+        .visible(() -> knockback.get() && (knockbackMode.get() == KnockbackMode.Standard || knockbackMode.get() == KnockbackMode.Delay))
         .build()
     );
 
@@ -53,7 +62,37 @@ public class Velocity extends Module {
         .description("How much vertical knockback you will take.")
         .defaultValue(0)
         .sliderMax(1)
-        .visible(() -> knockback.get() && knockbackMode.get() == KnockbackMode.Standard)
+        .visible(() -> knockback.get() && (knockbackMode.get() == KnockbackMode.Standard || knockbackMode.get() == KnockbackMode.Delay))
+        .build()
+    );
+
+    public final Setting<Integer> chance = sgGeneral.add(new IntSetting.Builder()
+        .name("chance")
+        .description("Probability (%) that knockback modification triggers.")
+        .defaultValue(100)
+        .range(1, 100)
+        .sliderRange(1, 100)
+        .visible(knockback::get)
+        .build()
+    );
+
+    public final Setting<Double> reduceFactor = sgGeneral.add(new DoubleSetting.Builder()
+        .name("reduce-factor")
+        .description("Horizontal velocity multiplier when AttackReduce triggers (0.6 matches vanilla sprint-hit).")
+        .defaultValue(0.6)
+        .range(0.1, 1.0)
+        .sliderRange(0.2, 1.0)
+        .visible(() -> knockback.get() && knockbackMode.get() == KnockbackMode.AttackReduce)
+        .build()
+    );
+
+    public final Setting<Integer> delayTicks = sgGeneral.add(new IntSetting.Builder()
+        .name("delay-ticks")
+        .description("Number of ticks to delay incoming knockback in Delay mode.")
+        .defaultValue(3)
+        .range(1, 10)
+        .sliderRange(1, 10)
+        .visible(() -> knockback.get() && knockbackMode.get() == KnockbackMode.Delay)
         .build()
     );
 
@@ -166,6 +205,8 @@ public class Velocity extends Module {
     );
 
     private int flagCooldown;
+    private Vec3 delayedVelocity;
+    private int delayedTimer;
 
     public Velocity() {
         super(Categories.Movement, "velocity", "Prevents you from being moved by external forces.");
@@ -174,6 +215,20 @@ public class Velocity extends Module {
     @Override
     public void onActivate() {
         flagCooldown = 0;
+        delayedVelocity = null;
+        delayedTimer = 0;
+    }
+
+    @Override
+    public void onDeactivate() {
+        delayedVelocity = null;
+        delayedTimer = 0;
+    }
+
+    @EventHandler
+    private void onGameLeft(GameLeftEvent event) {
+        delayedVelocity = null;
+        delayedTimer = 0;
     }
 
     @EventHandler
@@ -181,9 +236,29 @@ public class Velocity extends Module {
         if (mc.player == null) return;
         if (flagCooldown > 0) flagCooldown--;
 
-        if (knockback.get() && knockbackMode.get() == KnockbackMode.JumpReset && flagCooldown == 0) {
-            if (mc.player.hurtTime == 9 && mc.player.onGround() && !mc.player.isInWater() && !mc.player.isInLava()) {
-                mc.player.jumpFromGround();
+        // Apply delayed velocity when countdown finishes
+        if (delayedVelocity != null) {
+            if (--delayedTimer <= 0) {
+                Vec3 cur = mc.player.getDeltaMovement();
+                double vx = cur.x + (delayedVelocity.x - cur.x) * knockbackHorizontal.get();
+                double vy = cur.y + (delayedVelocity.y - cur.y) * knockbackVertical.get();
+                double vz = cur.z + (delayedVelocity.z - cur.z) * knockbackHorizontal.get();
+                mc.player.setDeltaMovement(vx, vy, vz);
+                delayedVelocity = null;
+            }
+        }
+
+        if (knockback.get() && flagCooldown == 0) {
+            if (knockbackMode.get() == KnockbackMode.JumpReset) {
+                if (mc.player.hurtTime == 9 && mc.player.onGround() && !mc.player.isInWater() && !mc.player.isInLava()) {
+                    if (chance.get() >= 100 || ThreadLocalRandom.current().nextInt(100) < chance.get()) {
+                        mc.player.jumpFromGround();
+                    }
+                }
+            } else if (knockbackMode.get() == KnockbackMode.AttackReduce && mc.player.hurtTime == 9) {
+                if (chance.get() >= 100 || ThreadLocalRandom.current().nextInt(100) < chance.get()) {
+                    tryAttackReduce();
+                }
             }
         }
 
@@ -195,12 +270,37 @@ public class Velocity extends Module {
         }
     }
 
+    private void tryAttackReduce() {
+        if (mc.level == null || mc.gameMode == null) return;
+
+        Player nearest = null;
+        double bestDist = 3.2;
+        for (Player player : mc.level.players()) {
+            if (player == mc.player || !player.isAlive() || player.isCreative() || player.isSpectator()) continue;
+            if (AntiBot.isBot(player) || !Friends.get().shouldAttack(player) || Teams.isTeammate(player)) continue;
+            double d = mc.player.distanceTo(player);
+            if (d <= bestDist) {
+                bestDist = d;
+                nearest = player;
+            }
+        }
+
+        if (nearest != null) {
+            mc.gameMode.attack(mc.player, nearest);
+            mc.player.swing(InteractionHand.MAIN_HAND);
+            double factor = reduceFactor.get();
+            Vec3 vel = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(vel.x * factor, vel.y, vel.z * factor);
+        }
+    }
+
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event) {
         if (mc.player == null) return;
 
         if (pauseOnFlag.get() && event.packet instanceof ClientboundPlayerPositionPacket) {
             flagCooldown = 6;
+            delayedVelocity = null;
             return;
         }
 
@@ -210,6 +310,8 @@ public class Velocity extends Module {
 
         if (knockback.get() && event.packet instanceof ClientboundSetEntityMotionPacket packet
             && packet.id() == mc.player.getId()) {
+            if (chance.get() < 100 && ThreadLocalRandom.current().nextInt(100) >= chance.get()) return;
+
             switch (knockbackMode.get()) {
                 case Standard -> {
                     double velX = (packet.movement().x() - mc.player.getDeltaMovement().x) * knockbackHorizontal.get();
@@ -229,8 +331,13 @@ public class Velocity extends Module {
                         new Vec3(rx, packet.movement().y(), rz)
                     );
                 }
-                case JumpReset -> {
-                    // Handled smoothly in onTick via legit jump-reset
+                case Delay -> {
+                    event.cancel();
+                    delayedVelocity = packet.movement();
+                    delayedTimer = delayTicks.get();
+                }
+                case JumpReset, AttackReduce -> {
+                    // Handled in onTick on the hurt frame
                 }
             }
         }
@@ -240,6 +347,8 @@ public class Velocity extends Module {
         Standard,
         Cancel,
         JumpReset,
+        AttackReduce,
+        Delay,
         Redirect
     }
 

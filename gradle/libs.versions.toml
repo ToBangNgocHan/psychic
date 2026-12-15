@@ -12,8 +12,6 @@ loom = "1.17-SNAPSHOT"
 errorprone-plugin = "5.1.1"
 
 # Mods
-# Baritone (https://github.com/MeteorDevelopment/baritone)
-baritone = "26.1-SNAPSHOT"
 # Sodium (https://github.com/CaffeineMC/sodium-fabric)
 sodium = "mc26.2-0.9.1-fabric"
 # Lithium (https://github.com/CaffeineMC/lithium-fabric)
@@ -26,10 +24,6 @@ modmenu = "20.0.1"
 orbit = "0.2.4"
 # Starscript (https://github.com/MeteorDevelopment/starscript)
 starscript = "0.2.5"
-# DiscordIPC (https://github.com/MeteorDevelopment/discord-ipc)
-discordipc = "1.1"
-# ViaFabricPlus (https://github.com/ViaVersion/ViaFabricPlus)
-viafabricplus = "4.6.1"
 
 # Libraries
 # Error Prone (https://github.com/google/error-prone)
@@ -46,15 +40,11 @@ fabric-loader = { module = "net.fabricmc:fabric-loader", version.ref = "fabric-l
 sodium = { module = "maven.modrinth:sodium", version.ref = "sodium" }
 lithium = { module = "maven.modrinth:lithium", version.ref = "lithium" }
 iris = { module = "maven.modrinth:iris", version.ref = "iris" }
-baritone = { module = "meteordevelopment:baritone", version.ref = "baritone" }
 modmenu = { module = "maven.modrinth:modmenu", version.ref = "modmenu" }
-viafabricplus = { module = "com.viaversion:viafabricplus", version.ref = "viafabricplus" }
-viafabricplus-api = { module = "com.viaversion:viafabricplus-api", version.ref = "viafabricplus" }
 
 # Libraries
 orbit = { module = "meteordevelopment:orbit", version.ref = "orbit" }
 starscript = { module = "org.meteordev:starscript", version.ref = "starscript" }
-discord-ipc = { module = "meteordevelopment:discord-ipc", version.ref = "discordipc" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 

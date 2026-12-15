@@ -21,13 +21,11 @@ import psychic.gui.widgets.containers.WVerticalList;
 import psychic.gui.widgets.pressable.WButton;
 import psychic.gui.widgets.pressable.WCheckbox;
 import psychic.gui.widgets.pressable.WMinus;
-import psychic.pathing.PathManagers;
 import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.utils.Utils;
 import psychic.utils.misc.Keybind;
-import psychic.utils.misc.text.RunnableClickEvent;
 import psychic.utils.player.ChatUtils;
 import psychic.utils.render.MeteorToast;
 import psychic.utils.render.RenderUtils;
@@ -332,9 +330,6 @@ public class StashFinder extends Module {
             WButton open = table.add(theme.button("Open")).widget();
             open.action = () -> mc.gui.setScreen(new ChunkScreen(theme, chunk));
 
-            WButton gotoBtn = table.add(theme.button("Goto")).widget();
-            gotoBtn.action = () -> PathManagers.get().moveTo(new BlockPos(chunk.chunkPos.getMiddleBlockX(), 0, chunk.chunkPos.getMiddleBlockZ()), true);
-
             WMinus delete = table.add(theme.minus()).widget();
             delete.action = () -> {
                 if (chunks.remove(chunk)) {
@@ -441,9 +436,7 @@ public class StashFinder extends Module {
         MutableComponent coords = Component.literal(chunk.chunkPos.getMiddleBlockX() + ", " + chunk.chunkPos.getMiddleBlockZ())
             .setStyle(Style.EMPTY
                 .withColor(ChatFormatting.WHITE)
-                .applyFormat(ChatFormatting.UNDERLINE)
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Path to stash")))
-                .withClickEvent(new RunnableClickEvent(() -> PathManagers.get().moveTo(new BlockPos(chunk.chunkPos.getMiddleBlockX(), 0, chunk.chunkPos.getMiddleBlockZ()), true))));
+                .applyFormat(ChatFormatting.UNDERLINE));
 
         MutableComponent message = Component.literal("Found stash at ")
             .withStyle(ChatFormatting.GRAY)

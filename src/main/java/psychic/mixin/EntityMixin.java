@@ -8,10 +8,7 @@ package psychic.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import psychic.Psychic;
-import psychic.events.entity.EntityMoveEvent;
-import psychic.events.entity.player.JumpVelocityMultiplierEvent;
 import psychic.events.entity.player.PlayerMoveEvent;
-import psychic.mixininterface.ICamera;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.combat.Hitboxes;
 import psychic.systems.modules.movement.*;
@@ -20,10 +17,9 @@ import psychic.systems.modules.render.ESP;
 import psychic.systems.modules.render.FreeLook;
 import psychic.systems.modules.render.Freecam;
 import psychic.systems.modules.render.NoRender;
-import psychic.systems.modules.world.HighwayBuilder;
 import psychic.utils.Utils;
 import psychic.utils.entity.fakeplayer.FakePlayerEntity;
-import net.minecraft.client.Camera;
+import psychic.utils.player.Rotations;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
@@ -88,22 +84,10 @@ public abstract class EntityMixin {
         }
     }
 
-    @ModifyReturnValue(method = "getBlockJumpFactor", at = @At("RETURN"))
-    private float onGetBlockJumpFactor(float original) {
-        if ((Object) this == mc.player) {
-            JumpVelocityMultiplierEvent event = Psychic.EVENT_BUS.post(JumpVelocityMultiplierEvent.get());
-            return (original * event.multiplier);
-        }
-
-        return original;
-    }
-
     @Inject(method = "move", at = @At("HEAD"))
     private void onMove(MoverType moverType, Vec3 delta, CallbackInfo ci) {
         if ((Object) this == mc.player) {
             Psychic.EVENT_BUS.post(PlayerMoveEvent.get(moverType, delta));
-        } else {
-            Psychic.EVENT_BUS.post(EntityMoveEvent.get((Entity) (Object) this, delta));
         }
     }
 
@@ -164,6 +148,12 @@ public abstract class EntityMixin {
         return Modules.get().get(NoFall.class).cancelBounce() || original;
     }
 
+    @ModifyExpressionValue(method = "moveRelative", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getYRot()F"))
+    private float modifyMoveRelativeYaw(float original) {
+        if ((Object) this != mc.player) return original;
+        return Rotations.getMovementYaw(original);
+    }
+
     @Inject(method = "turn", at = @At("HEAD"), cancellable = true)
     private void updateTurn(double xo, double yo, CallbackInfo ci) {
         if ((Object) this != mc.player) return;
@@ -173,10 +163,6 @@ public abstract class EntityMixin {
 
         if (freecam.isActive()) {
             freecam.changeLookDirection(xo * 0.15, yo * 0.15);
-            ci.cancel();
-        } else if (Modules.get().isActive(HighwayBuilder.class)) {
-            Camera camera = mc.gameRenderer.mainCamera();
-            ((ICamera) camera).meteor$setRot(camera.yRot() + xo * 0.15, camera.xRot() + yo * 0.15);
             ci.cancel();
         } else if (freeLook.cameraMode()) {
             freeLook.cameraYaw += (float) (xo / freeLook.sensitivity.get().floatValue());

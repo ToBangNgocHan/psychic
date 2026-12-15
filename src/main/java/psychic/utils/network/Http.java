@@ -26,6 +26,7 @@ public class Http {
     static final int BAD_REQUEST = 400;
 
     private static final HttpClient CLIENT = HttpClient.newBuilder()
+        .followRedirects(HttpClient.Redirect.NORMAL)
         .executor(Executors.newVirtualThreadPerTaskExecutor())
         .build();
 
@@ -67,6 +68,11 @@ public class Http {
         private <T> T _send(String accept, HttpResponse.BodyHandler<T> responseBodyHandler) {
             HttpResponse<T> res = _sendResponse(accept, responseBodyHandler);
             return res.statusCode() == 200 ? res.body() : null;
+        }
+
+        @Nullable
+        public String sendString() {
+            return _send("*/*", HttpResponse.BodyHandlers.ofString());
         }
 
         @Nullable

@@ -19,7 +19,6 @@ import psychic.events.meteor.ActiveModulesChangedEvent;
 import psychic.events.meteor.KeyInputEvent;
 import psychic.events.meteor.ModuleBindChangedEvent;
 import psychic.events.meteor.MouseClickEvent;
-import psychic.pathing.BaritoneUtils;
 import psychic.settings.Setting;
 import psychic.settings.SettingGroup;
 import psychic.systems.System;
@@ -27,14 +26,12 @@ import psychic.systems.Systems;
 import psychic.systems.config.Config;
 import psychic.systems.modules.combat.*;
 import psychic.systems.modules.misc.*;
-import psychic.systems.modules.misc.swarm.Swarm;
 import psychic.systems.modules.movement.*;
 import psychic.systems.modules.movement.elytrafly.ElytraFly;
 import psychic.systems.modules.movement.speed.Speed;
 import psychic.systems.modules.player.*;
 import psychic.systems.modules.render.*;
 import psychic.systems.modules.render.blockesp.BlockESP;
-import psychic.systems.modules.render.marker.Marker;
 import psychic.systems.modules.world.*;
 import psychic.systems.modules.world.Timer;
 import psychic.utils.Utils;
@@ -86,14 +83,17 @@ public class Modules extends System<Modules> {
         initMisc();
     }
 
-    @Override
-    public void load(File folder) {
+    public void resetSettings() {
         for (Module module : getAll()) {
             for (SettingGroup group : module.settings) {
                 for (Setting<?> setting : group) setting.reset();
             }
         }
+    }
 
+    @Override
+    public void load(File folder) {
+        resetSettings();
         super.load(folder);
     }
 
@@ -420,44 +420,30 @@ public class Modules extends System<Modules> {
     private void initCombat() {
         add(new AimAssist());
         add(new AnchorAura());
-        add(new AntiAnvil());
-        add(new AntiBed());
         add(new AntiBot());
-        add(new ArrowDodge());
-        add(new AttributeSwap());
-        add(new AutoAnvil());
-        add(new AutoAnchor());
+        add(new AntiFireball());
         add(new AutoArmor());
-        add(new AutoBuff());
         add(new AutoCity());
         add(new AutoEXP());
         add(new AutoLog());
-        add(new AutoMine());
+        add(new AutoRod());
         add(new AutoTotem());
         add(new AutoTrap());
         add(new AutoWeapon());
-        add(new AutoWeb());
+        add(new Backtrack());
         add(new BedAura());
         add(new BowAimbot());
-        add(new BowPop());
-        add(new BowSpam());
         add(new Burrow());
         add(new Criticals());
         add(new CrystalAura());
         add(new Hitboxes());
         add(new HoleFiller());
         add(new KillAura());
-        add(new MoreKnockback());
         add(new Offhand());
-        add(new PushCrystal());
-        add(new Quiver());
-        add(new SelfAnvil());
         add(new SelfTrap());
-        add(new SelfWeb());
-        add(new ShieldBypass());
         add(new Surround());
-        add(new TargetStrafe());
         add(new Teams());
+        add(new TimerRange());
         add(new TriggerBot());
     }
 
@@ -465,79 +451,49 @@ public class Modules extends System<Modules> {
         add(new AirPlace());
         add(new AntiAFK());
         add(new AntiHunger());
-        add(new AutoEat());
-        add(new AutoExtinguish());
         add(new AutoClicker());
+        add(new AutoEat());
         add(new AutoFish());
         add(new AutoGap());
         add(new AutoMend());
         add(new AutoReplenish());
         add(new AutoRespawn());
         add(new AutoTool());
-        add(new BreakDelay());
         add(new ChestSwap());
-        add(new DurabilityAlert());
-        add(new EXPThrower());
         add(new FakePlayer());
         add(new FastUse());
-        add(new GhostHand());
-        add(new InstantRebreak());
-        add(new LiquidInteract());
+        add(new InventoryCleaner());
         add(new MiddleClickExtra());
-        add(new Multitask());
         add(new NameProtect());
-        add(new NoInteract());
-        add(new NoJumpDelay());
-        add(new NoMiningTrace());
         add(new NoRotate());
-        add(new NoStatusEffects());
-        add(new PearlBlockThrow());
         add(new Portals());
-        add(new PotionSaver());
         add(new Reach());
-        add(new Rotation());
         add(new SpeedMine());
-        add(new ToolSaver());
     }
 
     private void initMovement() {
-        add(new AirJump());
-        add(new Anchor());
         add(new AntiVoid());
-        add(new AntiWeb());
-        add(new AutoJump());
         add(new AutoWalk());
-        add(new AutoWasp());
         add(new Blink());
         add(new BoatFly());
         add(new ClickTP());
         add(new ElytraBoost());
         add(new ElytraFly());
-        add(new EntityControl());
         add(new EntitySpeed());
+        add(new FakeLag());
         add(new FastClimb());
         add(new Flight());
-        add(new FlightAntikick());
-        add(new Freeze());
         add(new GUIMove());
-        add(new HighJump());
-        add(new HoleSnap());
         add(new Jesus());
-        add(new LongJump());
         add(new NoFall());
         add(new NoSlow());
-        add(new Parkour());
-        add(new ReverseStep());
         add(new SafeWalk());
         add(new Scaffold());
-        add(new Slippy());
         add(new Sneak());
         add(new Speed());
         add(new Spider());
         add(new Sprint());
         add(new Step());
-        add(new TickShift());
-        add(new TridentBoost());
         add(new Velocity());
     }
 
@@ -546,111 +502,53 @@ public class Modules extends System<Modules> {
         add(new BetterTooltips());
         add(new BlockESP());
         add(new BlockSelection());
-        add(new Blur());
-        add(new BossStack());
         add(new Breadcrumbs());
-        add(new BreakESP());
         add(new BreakIndicators());
         add(new CameraTweaks());
-        add(new CaveDisturbanceDetector());
         add(new Chams());
-        add(new CityESP());
-        add(new DamageTint());
-        add(new EntityOwner());
         add(new ESP());
-        add(new EyeFinder());
         add(new Freecam());
         add(new FreeLook());
         add(new Fullbright());
         add(new HandView());
-        add(new HitParticles());
         add(new HoleESP());
-        add(new ItemPhysics());
-        add(new ItemHighlight());
-        add(new JumpCircle());
-        add(new KillEffect());
-        add(new LightOverlay());
         add(new LogoutSpots());
-        add(new Marker());
-        add(new MobGearESP());
         add(new Nametags());
         add(new NoRender());
-        add(new PlaceRender());
-        add(new PopChams());
-        add(new SkeletonESP());
-        add(new SoundESP());
         add(new StorageESP());
         add(new TimeChanger());
         add(new Tracers());
-        add(new Trail());
         add(new Trajectories());
-        add(new TunnelESP());
-        add(new VoidESP());
-        add(new WallHack());
         add(new WeatherChanger());
         add(new Xray());
         add(new Zoom());
     }
 
     private void initWorld() {
-        add(new ActivatedSpawnerDetector());
         add(new Ambience());
-        add(new AutoBreed());
-        add(new AutoBrewer());
         add(new AutoFarm());
-        add(new AutoMount());
-        add(new AutoNametag());
-        add(new AutoShearer());
         add(new AutoSign());
-        add(new AutoSmelter());
-        add(new BaseFinder());
         add(new BuildHeight());
         add(new Collisions());
-        add(new EChestFarmer());
-        add(new EndermanLook());
-        add(new Flamethrower());
-        add(new GhostBlockFixer());
-        add(new HighwayBuilder());
-        add(new LiquidFiller());
-        add(new NewerNewChunks());
         add(new NoGhostBlocks());
         add(new Nuker());
         add(new PacketMine());
-        add(new SafeMine());
         add(new StashFinder());
-        add(new SpawnProofer());
         add(new Timer());
         add(new VeinMiner());
-
-        if (BaritoneUtils.IS_AVAILABLE) {
-            add(new Excavator());
-            add(new InfinityMiner());
-        }
     }
 
     private void initMisc() {
         add(new AntiPacketKick());
         add(new AutoEZ());
-        add(new AutoLeave());
         add(new AutoReconnect());
         add(new AutoTpAccept());
-        add(new BetterBeacons());
         add(new BetterChat());
-        add(new BookBot());
         add(new ChestStealer());
-        add(new CoordinateProtector());
-        add(new DiscordPresence());
-        add(new GamemodeNotifier());
         add(new InventoryTweaks());
-        add(new MessageAura());
-        add(new Notebot());
         add(new Notifier());
         add(new PacketCanceller());
-        add(new PacketLogger());
-        add(new PlayerAlarms());
         add(new ServerSpoof());
-        add(new SoundBlocker());
         add(new Spam());
-        add(new Swarm());
     }
 }

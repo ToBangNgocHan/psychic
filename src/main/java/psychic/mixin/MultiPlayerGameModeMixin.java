@@ -5,7 +5,6 @@
 
 package psychic.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import psychic.Psychic;
@@ -13,7 +12,6 @@ import psychic.events.entity.DropItemsEvent;
 import psychic.events.entity.player.*;
 import psychic.mixininterface.IMultiPlayerGameMode;
 import psychic.systems.modules.Modules;
-import psychic.systems.modules.player.BreakDelay;
 import psychic.systems.modules.player.SpeedMine;
 import psychic.utils.world.BlockUtils;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -44,9 +42,6 @@ import static psychic.Psychic.mc;
 
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MultiPlayerGameModeMixin implements IMultiPlayerGameMode {
-    @Shadow
-    private int destroyDelay;
-
     @Shadow
     protected abstract void ensureHasSentCarriedItem();
 
@@ -124,16 +119,6 @@ public abstract class MultiPlayerGameModeMixin implements IMultiPlayerGameMode {
     private void creativeBreakDelayChange2(MultiPlayerGameMode instance, int value, Operation<Void> original) {
         BlockBreakingCooldownEvent event = Psychic.EVENT_BUS.post(BlockBreakingCooldownEvent.get(value));
         original.call(instance, event.cooldown);
-    }
-
-    @ModifyExpressionValue(method = "continueDestroyBlock", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;getDestroyProgress(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F"))
-    private float modifyBlockBreakingDelta(float original) {
-        if (Modules.get().get(BreakDelay.class).preventInstaBreak() && original >= 1) {
-            BlockBreakingCooldownEvent event = Psychic.EVENT_BUS.post(BlockBreakingCooldownEvent.get(destroyDelay));
-            destroyDelay = event.cooldown;
-            return 0;
-        }
-        return original;
     }
 
     @Inject(method = "destroyBlock", at = @At("HEAD"), cancellable = true)

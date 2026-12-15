@@ -6,7 +6,6 @@
 package psychic.mixin;
 
 import psychic.systems.modules.Modules;
-import psychic.systems.modules.movement.Anchor;
 import psychic.systems.modules.movement.Scaffold;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -27,8 +26,6 @@ public abstract class ServerPlayerMixin extends LivingEntity {
     public void dontJump(CallbackInfo ci) {
         if (!level().isClientSide()) return;
 
-        Anchor module = Modules.get().get(Anchor.class);
-        if (module.isActive() && module.cancelJump) ci.cancel();
-        else if (Modules.get().get(Scaffold.class).towering()) ci.cancel();
+        if (Modules.get().get(Scaffold.class).towering()) ci.cancel();
     }
 }

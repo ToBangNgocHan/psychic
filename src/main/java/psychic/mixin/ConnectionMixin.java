@@ -12,12 +12,8 @@ import psychic.Psychic;
 import psychic.events.packets.PacketEvent;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.misc.AntiPacketKick;
-import psychic.systems.modules.world.HighwayBuilder;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.Connection;
 import net.minecraft.network.SkipPacketEncoderException;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
@@ -41,16 +37,6 @@ public abstract class ConnectionMixin {
             }
         } else if (Psychic.EVENT_BUS.post(new PacketEvent.Receive(packet, (Connection) (Object) this)).isCancelled())
             ci.cancel();
-    }
-
-    @Inject(method = "disconnect(Lnet/minecraft/network/chat/Component;)V", at = @At("HEAD"))
-    private void disconnect(Component reason, CallbackInfo ci) {
-        if (Modules.get().get(HighwayBuilder.class).isActive()) {
-            MutableComponent text = Component.literal("%n%n%s[%sHighway Builder%s] Statistics:%n".formatted(ChatFormatting.GRAY, ChatFormatting.BLUE, ChatFormatting.GRAY));
-            text.append(Modules.get().get(HighwayBuilder.class).getStatsText());
-
-            ((MutableComponent) reason).append(text);
-        }
     }
 
     @Inject(at = @At("HEAD"), method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V", cancellable = true)

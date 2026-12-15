@@ -14,7 +14,6 @@ import psychic.gui.GuiThemes;
 import psychic.gui.WidgetScreen;
 import psychic.gui.renderer.GuiRenderer;
 import psychic.gui.tabs.Tabs;
-import psychic.pathing.PathManagers;
 import psychic.renderer.Fonts;
 import psychic.renderer.FullScreenRenderer;
 import psychic.renderer.Renderer2D;
@@ -25,7 +24,6 @@ import psychic.systems.hud.screens.HudEditorScreen;
 import psychic.systems.hud.screens.HudElementScreen;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Modules;
-import psychic.systems.modules.misc.DiscordPresence;
 import psychic.utils.Utils;
 import psychic.utils.entity.CombatTracker;
 import psychic.utils.misc.CPSUtils;
@@ -48,7 +46,6 @@ import psychic.utils.render.postprocess.ChamsShader;
 import psychic.utils.render.postprocess.PostProcessShaders;
 import psychic.utils.world.BlockIterator;
 import psychic.utils.world.BlockUtils;
-import psychic.utils.world.BreakManager;
 import meteordevelopment.orbit.EventBus;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
@@ -120,7 +117,6 @@ public class Psychic implements ClientModInitializer {
         if (!FOLDER.exists()) {
             FOLDER.getParentFile().mkdirs();
             FOLDER.mkdir();
-            Systems.addPreLoadTask(() -> Modules.get().get(DiscordPresence.class).enable());
         }
 
         // Register event handlers
@@ -148,14 +144,10 @@ public class Psychic implements ClientModInitializer {
         postInit();
 
         // Save on shutdown
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            Systems.save();
-            GuiThemes.save();
-        }));
+        Runtime.getRuntime().addShutdownHook(new Thread(Systems::save));
     }
 
     private void preInit() {
-        PathManagers.init();
         MeteorExecutor.init();
         Utils.init();
         Names.init();
@@ -167,7 +159,6 @@ public class Psychic implements ClientModInitializer {
         Rotations.init();
         BlockIterator.init();
         BlockUtils.init();
-        BreakManager.init();
         MeteorStarscript.init();
         FullScreenRenderer.init();
         Renderer2D.init();

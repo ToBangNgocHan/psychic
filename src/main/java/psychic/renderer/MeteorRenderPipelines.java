@@ -170,50 +170,6 @@ public abstract class MeteorRenderPipelines {
         .build()
     );
 
-    // Blur
-
-    public static final RenderPipeline BLUR_DOWN = add(new ExtendedRenderPipelineBuilder(MESH_UNIFORMS)
-        .withLocation(Psychic.identifier("pipeline/blur/down"))
-        .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-        .withVertexShader(Psychic.identifier("shaders/blur.vert"))
-        .withFragmentShader(Psychic.identifier("shaders/blur_down.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder()
-            .withSampler("u_Texture")
-            .withUniform("BlurData", UniformType.UNIFORM_BUFFER)
-            .build())
-        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
-        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-        .withCull(false)
-        .build()
-    );
-
-    public static final RenderPipeline BLUR_UP = add(new ExtendedRenderPipelineBuilder(MESH_UNIFORMS)
-        .withLocation(Psychic.identifier("pipeline/blur/up"))
-        .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-        .withVertexShader(Psychic.identifier("shaders/blur.vert"))
-        .withFragmentShader(Psychic.identifier("shaders/blur_up.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder()
-            .withSampler("u_Texture")
-            .withUniform("BlurData", UniformType.UNIFORM_BUFFER)
-            .build())
-        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
-        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-        .withCull(false)
-        .build()
-    );
-
-    public static final RenderPipeline BLUR_PASSTHROUGH = add(new ExtendedRenderPipelineBuilder(MESH_UNIFORMS)
-        .withLocation(Psychic.identifier("pipeline/blur/up"))
-        .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-        .withVertexShader(Psychic.identifier("shaders/passthrough.vert"))
-        .withFragmentShader(Psychic.identifier("shaders/passthrough.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder().withSampler("u_Texture").build())
-        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
-        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-        .withCull(false)
-        .build()
-    );
-
     private static RenderPipeline add(RenderPipeline pipeline) {
         PIPELINES.add(pipeline);
         return pipeline;
