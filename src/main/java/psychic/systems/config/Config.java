@@ -219,6 +219,31 @@ public class Config extends System<Config> {
         .build()
     );
 
+    public final Setting<Double> tickWorkBudgetMs = sgMisc.add(new DoubleSetting.Builder()
+        .name("tick-work-budget-ms")
+        .description("Maximum milliseconds per tick spent on background chunk scans and ESP mesh rebuilds.")
+        .defaultValue(2.0)
+        .range(0.5, 16.0)
+        .sliderRange(0.5, 8.0)
+        .decimalPlaces(1)
+        .build()
+    );
+
+    public final Setting<Boolean> webhookEnabled = sgMisc.add(new BoolSetting.Builder()
+        .name("discord-webhook")
+        .description("Enables asynchronous Discord webhook alerts for StashFinder and Notifier.")
+        .defaultValue(false)
+        .build()
+    );
+
+    public final Setting<String> webhookUrl = sgMisc.add(new StringSetting.Builder()
+        .name("webhook-url")
+        .description("Discord webhook URL (https://discord.com/api/webhooks/...).")
+        .defaultValue("")
+        .visible(webhookEnabled::get)
+        .build()
+    );
+
     public List<String> dontShowAgainPrompts = new ArrayList<>();
 
     public Config() {

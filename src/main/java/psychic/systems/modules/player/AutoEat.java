@@ -1,12 +1,21 @@
 /*
  * This file is part of the Meteor Client distribution (https://github.com/MeteorDevelopment/meteor-client).
  * Copyright (c) Meteor Development.
+ * Upgraded with RusherHack-style survival features: finish-eating, full-hotbar smart swap,
+ * emergency Golden Apple / fire-damage eating, work-module pause, and Elytra/GUI guards.
  */
 
 package psychic.systems.modules.player;
 
 import it.unimi.dsi.fastutil.booleans.BooleanBinaryOperator;
 import it.unimi.dsi.fastutil.objects.ReferenceArrayList;
+import meteordevelopment.orbit.EventHandler;
+import meteordevelopment.orbit.EventPriority;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import psychic.events.entity.player.ItemUseCrosshairTargetEvent;
 import psychic.events.world.TickEvent;
 import psychic.settings.*;
@@ -17,26 +26,24 @@ import psychic.systems.modules.combat.AnchorAura;
 import psychic.systems.modules.combat.BedAura;
 import psychic.systems.modules.combat.CrystalAura;
 import psychic.systems.modules.combat.KillAura;
+import psychic.systems.modules.world.AutoFarm;
+import psychic.systems.modules.world.Nuker;
+import psychic.systems.modules.world.VeinMiner;
 import psychic.utils.Utils;
 import psychic.utils.player.InvUtils;
 import psychic.utils.player.SlotUtils;
-import meteordevelopment.orbit.EventHandler;
-import meteordevelopment.orbit.EventPriority;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.util.List;
 
 public class AutoEat extends Module {
     @SuppressWarnings("unchecked")
     private static final Class<? extends Module>[] AURAS = new Class[]{KillAura.class, CrystalAura.class, AnchorAura.class, BedAura.class};
+    @SuppressWarnings("unchecked")
+    private static final Class<? extends Module>[] WORK_MODULES = new Class[]{AutoFarm.class, Nuker.class, VeinMiner.class};
 
-    // Settings groups
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgThreshold = settings.createGroup("Threshold");
+    private final SettingGroup sgEmergency = settings.createGroup("Emergency");
 
     // General
     public final Setting<List<Item>> blacklist = sgGeneral.add(new ItemListSetting.Builder()
@@ -60,15 +67,46 @@ public class AutoEat extends Module {
 
     private final Setting<Boolean> pauseAuras = sgGeneral.add(new BoolSetting.Builder()
         .name("pause-auras")
-        .description("Pauses all auras when eating.")
+        .description("Pauses combat auras while eating.")
         .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> pauseWork = sgGeneral.add(new BoolSetting.Builder()
+        .name("pause-work")
+        .description("Pauses AutoFarm, Nuker, and VeinMiner while eating.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> finishEating = sgGeneral.add(new BoolSetting.Builder()
+        .name("finish-eating")
+        .description("Finishes the current food item instead of cancelling mid-bite.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> pauseOnElytra = sgGeneral.add(new BoolSetting.Builder()
+        .name("pause-on-elytra")
+        .description("Avoids eating while gliding with an Elytra.")
+        .defaultValue(false)
         .build()
     );
 
     private final Setting<Boolean> searchInventory = sgGeneral.add(new BoolSetting.Builder()
         .name("search-inventory")
-        .description("Search the full inventory for food, not only the hotbar.")
-        .defaultValue(false)
+        .description("Searches the full inventory for food when none is in your hotbar.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> swapHotbarSlot = sgGeneral.add(new IntSetting.Builder()
+        .name("swap-slot")
+        .description("Fallback hotbar slot (1-9) used to pull food from inventory when hotbar is full.")
+        .defaultValue(9)
+        .range(1, 9)
+        .sliderRange(1, 9)
+        .visible(searchInventory::get)
         .build()
     );
 
@@ -107,14 +145,50 @@ public class AutoEat extends Module {
         .build()
     );
 
+    // Emergency (RusherHack survival protection)
+    private final Setting<Boolean> emergencyGapple = sgEmergency.add(new BoolSetting.Builder()
+        .name("emergency-gapple")
+        .description("Overrides blacklist to eat a Golden Apple when health drops critically low or on fire.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Double> emergencyHealth = sgEmergency.add(new DoubleSetting.Builder()
+        .name("emergency-health")
+        .description("Health threshold for emergency Golden Apple eating.")
+        .defaultValue(8.0)
+        .range(1.0, 19.0)
+        .sliderRange(2.0, 16.0)
+        .visible(emergencyGapple::get)
+        .build()
+    );
+
+    private final Setting<Boolean> eatOnFire = sgEmergency.add(new BoolSetting.Builder()
+        .name("eat-on-fire")
+        .description("Triggers emergency Golden Apple eating when burning or in lava.")
+        .defaultValue(false)
+        .visible(emergencyGapple::get)
+        .build()
+    );
+
+    private final Setting<Boolean> allowEnchantedGapple = sgEmergency.add(new BoolSetting.Builder()
+        .name("allow-egap")
+        .description("Allows eating Enchanted Golden Apples in emergencies when no regular Golden Apple is available.")
+        .defaultValue(false)
+        .visible(emergencyGapple::get)
+        .build()
+    );
+
     // Module state
     public boolean eating;
     private int slot, prevSlot;
+    private int swappedFromSlot = -1;
+    private int swappedToHotbar = -1;
 
-    private final List<Class<? extends Module>> wasAura = new ReferenceArrayList<>();
+    private final List<Class<? extends Module>> pausedModules = new ReferenceArrayList<>();
 
     public AutoEat() {
-        super(Categories.Player, "eat", "Automatically eats food.", "auto-eat");
+        super(Categories.Player, "eat", "Automatically eats food with smart inventory swap and emergency gapple support.", "auto-eat");
     }
 
     @Override
@@ -122,42 +196,37 @@ public class AutoEat extends Module {
         if (eating) stopEating();
     }
 
-    /**
-     * Main tick handler for the module's eating logic
-     */
     @EventHandler(priority = EventPriority.LOW)
     private void onTick(TickEvent.Pre event) {
-        // Don't eat if AutoGap is already eating
         if (mc.player == null) return;
         if (Modules.get().get(AutoGap.class).isEating()) return;
 
-        // case 1: Already eating
+        if (pauseOnElytra.get() && mc.player.isFallFlying()) {
+            if (eating) stopEating();
+            return;
+        }
+
         if (eating) {
-            // Stop eating if we shouldn't eat anymore
-            if (!shouldEat()) {
+            boolean stillMidBite = finishEating.get() && mc.player.isUsingItem() && Utils.isFood(mc.player.getUseItem());
+            if (!shouldEat() && !stillMidBite) {
                 stopEating();
                 return;
             }
 
-            // Check if the item in current slot is not food anymore
-            if (!Utils.isFood(mc.player.getInventory().getItem(slot))) {
+            ItemStack current = slot == SlotUtils.OFFHAND ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(slot);
+            if (!Utils.isFood(current)) {
                 int newSlot = findSlot();
-
-                // Stop if no food found
                 if (newSlot == -1) {
                     stopEating();
                     return;
                 }
-
                 changeSlot(newSlot);
             }
 
-            // Continue eating the food
             eat();
             return;
         }
 
-        // case 2: Not eating yet but should start
         if (shouldEat()) {
             startEating();
         }
@@ -170,19 +239,23 @@ public class AutoEat extends Module {
 
     private void startEating() {
         prevSlot = mc.player.getInventory().getSelectedSlot();
+        swappedFromSlot = -1;
+        swappedToHotbar = -1;
+
         eat();
         if (!eating) return;
 
-        // Pause auras
-        wasAura.clear();
-        if (pauseAuras.get()) {
-            for (Class<? extends Module> klass : AURAS) {
-                Module module = Modules.get().get(klass);
+        pausedModules.clear();
+        if (pauseAuras.get()) pauseList(AURAS);
+        if (pauseWork.get()) pauseList(WORK_MODULES);
+    }
 
-                if (module.isActive()) {
-                    wasAura.add(klass);
-                    module.toggle();
-                }
+    private void pauseList(Class<? extends Module>[] classes) {
+        for (Class<? extends Module> klass : classes) {
+            Module module = Modules.get().get(klass);
+            if (module != null && module.isActive()) {
+                pausedModules.add(klass);
+                module.toggle();
             }
         }
     }
@@ -196,88 +269,126 @@ public class AutoEat extends Module {
     }
 
     private void stopEating() {
-        if (prevSlot != SlotUtils.OFFHAND) changeSlot(prevSlot);
         setPressed(false);
+
+        if (swappedFromSlot != -1 && swappedToHotbar != -1) {
+            InvUtils.move().fromHotbar(swappedToHotbar).to(swappedFromSlot);
+            swappedFromSlot = -1;
+            swappedToHotbar = -1;
+        }
+
+        if (prevSlot != SlotUtils.OFFHAND) InvUtils.swap(prevSlot, false);
 
         eating = false;
 
-        // Resume auras
-        if (pauseAuras.get()) {
-            for (Class<? extends Module> klass : AURAS) {
-                if (wasAura.contains(klass)) {
-                    Modules.get().get(klass).enable();
-                }
-            }
+        for (Class<? extends Module> klass : pausedModules) {
+            Module module = Modules.get().get(klass);
+            if (module != null && !module.isActive()) module.enable();
         }
+        pausedModules.clear();
     }
 
     private void setPressed(boolean pressed) {
         mc.options.keyUse.setDown(pressed);
     }
 
-    /**
-     * Prepares a slot for eating. Uses offhand or hotbar directly.
-     * Moves a main-inventory item to an empty hotbar slot; returns false if none.
-     */
-    private boolean changeSlot(int slot) {
-        // offhand: use directly
-        if (slot == SlotUtils.OFFHAND) {
+    private boolean changeSlot(int targetSlot) {
+        if (targetSlot == SlotUtils.OFFHAND) {
             this.slot = SlotUtils.OFFHAND;
             return true;
         }
 
-        // hotbar: select
-        if (SlotUtils.isHotbar(slot)) {
-            InvUtils.swap(slot, false);
-            this.slot = slot;
+        if (SlotUtils.isHotbar(targetSlot)) {
+            InvUtils.swap(targetSlot, false);
+            this.slot = targetSlot;
             return true;
         }
 
-        // main inventory: move to empty hotbar, abort if none
-        int emptySlot = InvUtils.find(ItemStack::isEmpty, SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END).slot();
-        if (emptySlot == -1) return false;
+        // Main inventory: prefer an empty hotbar slot, otherwise swap into configured fallback hotbar slot
+        int hotbarTarget = InvUtils.find(ItemStack::isEmpty, SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END).slot();
+        if (hotbarTarget == -1) {
+            hotbarTarget = swapHotbarSlot.get() - 1;
+            swappedFromSlot = targetSlot;
+            swappedToHotbar = hotbarTarget;
+        }
 
-        InvUtils.move().from(slot).toHotbar(emptySlot);
-        InvUtils.swap(emptySlot, false);
-        this.slot = emptySlot;
+        InvUtils.move().from(targetSlot).toHotbar(hotbarTarget);
+        InvUtils.swap(hotbarTarget, false);
+        this.slot = hotbarTarget;
         return true;
+    }
+
+    private boolean isEmergency() {
+        if (!emergencyGapple.get() || mc.player == null) return false;
+        if (mc.player.getHealth() <= emergencyHealth.get()) return true;
+        return eatOnFire.get() && (mc.player.isOnFire() || mc.player.isInLava());
     }
 
     public boolean shouldEat() {
         if (mc.player == null) return false;
-        boolean healthLow = mc.player.getHealth() <= healthThreshold.get();
-        boolean hungerLow = mc.player.getFoodData().getFoodLevel() <= hungerThreshold.get();
-        if (!thresholdMode.get().test(healthLow, hungerLow)) return false;
 
-        slot = findSlot();
+        boolean emergency = isEmergency();
+        if (!emergency) {
+            boolean healthLow = mc.player.getHealth() <= healthThreshold.get();
+            boolean hungerLow = mc.player.getFoodData().getFoodLevel() <= hungerThreshold.get();
+            if (!thresholdMode.get().test(healthLow, hungerLow)) return false;
+        }
+
+        slot = emergency ? findEmergencyGapple() : findSlot();
+        if (slot == -1 && emergency) slot = findSlot();
         if (slot == -1) return false;
 
-        ItemStack item = mc.player.getInventory().getItem(slot);
+        ItemStack item = slot == SlotUtils.OFFHAND ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(slot);
         FoodProperties prop = item.get(DataComponents.FOOD);
         if (prop == null || !Utils.isFood(item)) return false;
 
-        return (mc.player.getFoodData().needsFood() || prop.canAlwaysEat());
+        return mc.player.getFoodData().needsFood() || prop.canAlwaysEat();
     }
 
-    /**
-     * Finds the best slot to eat from, preferring:
-     * offhand => hotbar => main inventory (if allowed).
-     */
+    private int findEmergencyGapple() {
+        Item offhand = mc.player.getOffhandItem().getItem();
+        if (offhand == Items.GOLDEN_APPLE || (allowEnchantedGapple.get() && offhand == Items.ENCHANTED_GOLDEN_APPLE)) {
+            return SlotUtils.OFFHAND;
+        }
+
+        int slot = findItemInRange(Items.GOLDEN_APPLE, SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END);
+        if (slot != -1) return slot;
+
+        if (allowEnchantedGapple.get()) {
+            slot = findItemInRange(Items.ENCHANTED_GOLDEN_APPLE, SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END);
+            if (slot != -1) return slot;
+        }
+
+        if (searchInventory.get()) {
+            slot = findItemInRange(Items.GOLDEN_APPLE, SlotUtils.MAIN_START, SlotUtils.MAIN_END);
+            if (slot != -1) return slot;
+            if (allowEnchantedGapple.get()) {
+                return findItemInRange(Items.ENCHANTED_GOLDEN_APPLE, SlotUtils.MAIN_START, SlotUtils.MAIN_END);
+            }
+        }
+
+        return -1;
+    }
+
+    private int findItemInRange(Item item, int start, int end) {
+        for (int i = start; i <= end; i++) {
+            if (mc.player.getInventory().getItem(i).is(item)) return i;
+        }
+        return -1;
+    }
+
     private int findSlot() {
-        // prefer offhand
         Item offHandItem = mc.player.getOffhandItem().getItem();
         if (Utils.isFood(offHandItem) && !blacklist.get().contains(offHandItem)) return SlotUtils.OFFHAND;
 
-        // if offhand empty, prefer best in hotbar
-        int slot = findBestFood(SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END);
-        if (slot != -1) return slot;
+        int found = findBestFood(SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END);
+        if (found != -1) return found;
 
-        // if allowed, search main inventory
         if (searchInventory.get()) {
             return findBestFood(SlotUtils.MAIN_START, SlotUtils.MAIN_END);
         }
 
-        return -1; // nothing found :(
+        return -1;
     }
 
     private int findBestFood(int start, int end) {
@@ -285,17 +396,13 @@ public class AutoEat extends Module {
         float bestHunger = -1;
 
         for (int i = start; i <= end; i++) {
-            // Skip if item isn't food
             ItemStack stack = mc.player.getInventory().getItem(i);
             FoodProperties food = stack.get(DataComponents.FOOD);
-            if (!Utils.isFood(stack)) continue;
-            if (food == null) continue;
+            if (!Utils.isFood(stack) || food == null) continue;
 
-            // Skip if item is in blacklist
             Item item = stack.getItem();
             if (blacklist.get().contains(item)) continue;
 
-            // Check if hunger value is better
             float hunger = prioritise.get().value(food);
             if (hunger > bestHunger) {
                 bestHunger = hunger;
@@ -304,6 +411,11 @@ public class AutoEat extends Module {
         }
 
         return best;
+    }
+
+    @Override
+    public String getInfoString() {
+        return eating ? "Eating" : null;
     }
 
     public enum ThresholdMode {

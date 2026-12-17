@@ -5,14 +5,18 @@
 
 package psychic.systems.modules.render;
 
+import psychic.events.render.Render2DEvent;
 import psychic.events.render.Render3DEvent;
 import psychic.mixin.MultiPlayerGameModeAccessor;
+import psychic.renderer.Renderer2D;
 import psychic.renderer.ShapeMode;
+import psychic.renderer.text.TextRenderer;
 import psychic.settings.*;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.world.PacketMine;
+import psychic.utils.render.NametagUtils;
 import psychic.utils.render.color.Color;
 import psychic.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
@@ -21,7 +25,9 @@ import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.joml.Vector3d;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.SortedSet;
 
@@ -32,6 +38,27 @@ public class BreakIndicators extends Module {
         .name("shape-mode")
         .description("How the shapes are rendered.")
         .defaultValue(ShapeMode.Both)
+        .build()
+    );
+
+    private final Setting<AnimMode> animMode = sgGeneral.add(new EnumSetting.Builder<AnimMode>()
+        .name("animation")
+        .description("RusherHack-style break animation mode (Grow expands outward, Shrink contracts inward, Static keeps full box).")
+        .defaultValue(AnimMode.Grow)
+        .build()
+    );
+
+    private final Setting<Boolean> ignoreSelf = sgGeneral.add(new BoolSetting.Builder()
+        .name("ignore-self")
+        .description("Skips rendering your own normal block breaking.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Boolean> showPercent = sgGeneral.add(new BoolSetting.Builder()
+        .name("show-percent")
+        .description("Renders a crisp 2D break-progress percentage label over mining blocks.")
+        .defaultValue(true)
         .build()
     );
 
@@ -76,6 +103,9 @@ public class BreakIndicators extends Module {
 
     private final Color cSides = new Color();
     private final Color cLines = new Color();
+    private final List<BreakLabel> labels = new ArrayList<>();
+    private final Vector3d pos3d = new Vector3d();
+    private final Color labelBg = new Color(12, 14, 22, 165);
 
     public BreakIndicators() {
         super(Categories.Render, "break-esp", "Renders the progress of a block being broken.", "break-indicators");
@@ -83,6 +113,7 @@ public class BreakIndicators extends Module {
 
     @EventHandler
     private void onRender(Render3DEvent event) {
+        labels.clear();
         renderNormal(event);
 
         if (packetMine.get() && !Modules.get().get(PacketMine.class).blocks.isEmpty()) {
@@ -90,11 +121,37 @@ public class BreakIndicators extends Module {
         }
     }
 
+    @EventHandler
+    private void onRender2D(Render2DEvent event) {
+        if (!showPercent.get() || labels.isEmpty()) return;
+
+        for (BreakLabel lbl : labels) {
+            pos3d.set(lbl.pos.getX() + 0.5, lbl.pos.getY() + 0.5, lbl.pos.getZ() + 0.5);
+            if (!NametagUtils.to2D(pos3d, 0.85, false)) continue;
+
+            String text = Math.min(100, (int) Math.round(lbl.progress * 100.0)) + "%";
+            NametagUtils.begin(pos3d, event.graphics);
+            TextRenderer tr = TextRenderer.get();
+            tr.begin(event.graphics, 1.0, false, true);
+
+            double tw = tr.getWidth(text);
+            double th = tr.getHeight();
+            double pad = 2.5;
+            Renderer2D.COLOR.begin();
+            Renderer2D.COLOR.quad(-tw / 2.0 - pad, -th / 2.0 - pad, tw + pad * 2.0, th + pad * 2.0, labelBg);
+            Renderer2D.COLOR.render();
+
+            tr.render(text, -tw / 2.0, -th / 2.0, lbl.color, true);
+            tr.end();
+            NametagUtils.end(event.graphics);
+        }
+    }
+
     private void renderNormal(Render3DEvent event) {
         float ownBreakingStage = ((MultiPlayerGameModeAccessor) mc.gameMode).meteor$getBreakingProgress();
         BlockPos ownBreakingPos = ((MultiPlayerGameModeAccessor) mc.gameMode).meteor$getCurrentBreakingBlockPos();
 
-        if (ownBreakingPos != null && ownBreakingStage > 0) {
+        if (!ignoreSelf.get() && ownBreakingPos != null && ownBreakingStage > 0) {
             BlockState state = mc.level.getBlockState(ownBreakingPos);
             VoxelShape shape = state.getShape(mc.level, ownBreakingPos);
             if (shape == null || shape.isEmpty()) return;
@@ -145,15 +202,21 @@ public class BreakIndicators extends Module {
     }
 
     private void renderBlock(Render3DEvent event, AABB orig, BlockPos pos, double shrinkFactor, double progress) {
+        double effectiveShrink = switch (animMode.get()) {
+            case Grow -> shrinkFactor;
+            case Shrink -> progress;
+            case Static -> 0.0;
+        };
+
         AABB box = orig.contract(
-            orig.getXsize() * shrinkFactor,
-            orig.getYsize() * shrinkFactor,
-            orig.getZsize() * shrinkFactor
+            orig.getXsize() * effectiveShrink,
+            orig.getYsize() * effectiveShrink,
+            orig.getZsize() * effectiveShrink
         );
 
-        double xShrink = (orig.getXsize() * shrinkFactor) / 2;
-        double yShrink = (orig.getYsize() * shrinkFactor) / 2;
-        double zShrink = (orig.getZsize() * shrinkFactor) / 2;
+        double xShrink = (orig.getXsize() * effectiveShrink) / 2;
+        double yShrink = (orig.getYsize() * effectiveShrink) / 2;
+        double zShrink = (orig.getZsize() * effectiveShrink) / 2;
 
         double x1 = pos.getX() + box.minX + xShrink;
         double y1 = pos.getY() + box.minY + yShrink;
@@ -183,5 +246,17 @@ public class BreakIndicators extends Module {
         );
 
         event.renderer.box(x1, y1, z1, x2, y2, z2, cSides, cLines, shapeMode.get(), 0);
+        if (showPercent.get()) {
+            labels.add(new BreakLabel(pos, progress, new Color(cLines)));
+        }
+    }
+
+    private record BreakLabel(BlockPos pos, double progress, Color color) {
+    }
+
+    public enum AnimMode {
+        Grow,
+        Shrink,
+        Static
     }
 }

@@ -26,7 +26,9 @@ import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.utils.Utils;
 import psychic.utils.misc.Keybind;
+import psychic.utils.network.WebhookService;
 import psychic.utils.player.ChatUtils;
+import psychic.utils.player.PlayerUtils;
 import psychic.utils.render.MeteorToast;
 import psychic.utils.render.RenderUtils;
 import psychic.utils.render.color.SettingColor;
@@ -114,6 +116,13 @@ public class StashFinder extends Module {
         .description("The mode to use for notifications.")
         .defaultValue(Mode.Both)
         .visible(sendNotifications::get)
+        .build()
+    );
+
+    private final Setting<Boolean> sendWebhook = sgGeneral.add(new BoolSetting.Builder()
+        .name("discord-webhook")
+        .description("Also sends a Discord webhook embed (configured in Config tab) when a new stash is discovered.")
+        .defaultValue(false)
         .build()
     );
 
@@ -275,6 +284,18 @@ public class StashFinder extends Module {
                         mc.gui.toastManager().addToast(toast);
                     }
                 }
+            }
+
+            if (sendWebhook.get() && (!chunk.equals(prevChunk) || !chunk.countsEqual(prevChunk))) {
+                Map<String, String> fields = new LinkedHashMap<>();
+                fields.put("Coords", chunk.chunkPos.getMiddleBlockX() + ", " + chunk.chunkPos.getMiddleBlockZ());
+                fields.put("Dimension", PlayerUtils.getDimension().name());
+                fields.put("Total", String.valueOf(chunk.getTotal()));
+                if (chunk.chests > 0) fields.put("Chests", String.valueOf(chunk.chests));
+                if (chunk.shulkers > 0) fields.put("Shulkers", String.valueOf(chunk.shulkers));
+                if (chunk.barrels > 0) fields.put("Barrels", String.valueOf(chunk.barrels));
+                if (chunk.enderChests > 0) fields.put("Ender Chests", String.valueOf(chunk.enderChests));
+                WebhookService.sendEmbed("Stash Found", "Discovered storage cluster in `" + Utils.getFileWorldName() + "`.", 0xFFD700, fields);
             }
         }
     }

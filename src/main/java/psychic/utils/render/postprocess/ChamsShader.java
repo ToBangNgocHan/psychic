@@ -9,7 +9,15 @@ import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import com.mojang.blaze3d.platform.TextureUtil;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
+import meteordevelopment.orbit.EventHandler;
+import net.minecraft.client.renderer.DynamicUniformStorage;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.world.entity.Entity;
+import org.jspecify.annotations.NonNull;
+import org.lwjgl.stb.STBImage;
+import org.lwjgl.system.MemoryStack;
 import psychic.Psychic;
 import psychic.events.game.ResourcePacksReloadedEvent;
 import psychic.renderer.MeshRenderer;
@@ -18,13 +26,6 @@ import psychic.renderer.Texture;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.Chams;
 import psychic.utils.render.color.Color;
-import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.renderer.DynamicUniformStorage;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.world.entity.Entity;
-import org.jspecify.annotations.NonNull;
-import org.lwjgl.stb.STBImage;
-import org.lwjgl.system.MemoryStack;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -86,14 +87,27 @@ public class ChamsShader extends EntityShader {
 
     @Override
     protected void setupPass(MeshRenderer renderer) {
-        Color color = chams.shaderColor.get();
+        Color color = chams.fillColor.get();
+        Color glint = chams.glintColor.get();
+        int shaderMode = chams.getShaderPassMode();
+        float alpha = (float) Math.max(0.0, Math.min(1.0, (color.a / 255.0) * chams.fillAlpha.get()));
+        float glintOverlayAlpha = (chams.mode.get() == Chams.Mode.Glint || chams.glintOverlay.get())
+            ? (glint.a / 255f)
+            : 0.0f;
 
         renderer.uniform("ImageData", UNIFORM_STORAGE.writeUniform(new UniformData(
-            color.r / 255f, color.g / 255f, color.b / 255f, color.a / 255f
+            color.r / 255f, color.g / 255f, color.b / 255f, alpha,
+            (float) shaderMode,
+            chams.glintSpeed.get().floatValue(),
+            chams.glintScale.get().floatValue(),
+            chams.glintIntensity.get().floatValue(),
+            glint.r / 255f, glint.g / 255f, glint.b / 255f, glintOverlayAlpha
         )));
 
-        if (chams.isShader() && chams.shader.get() == Chams.Shader.Image && IMAGE_TEX != null) {
+        if (IMAGE_TEX != null) {
             renderer.sampler("u_TextureI", IMAGE_TEX.getTextureView(), IMAGE_TEX.getSampler());
+        } else {
+            renderer.sampler("u_TextureI", framebuffer.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
         }
     }
 
@@ -106,12 +120,14 @@ public class ChamsShader extends EntityShader {
     @Override
     public boolean shouldDraw(Entity entity) {
         if (!shouldDraw()) return false;
-        return chams.entities.get().contains(entity.getType()) && (entity != mc.player || !chams.ignoreSelfDepth.get());
+        return chams.shouldDrawShader(entity);
     }
 
     // Uniforms
 
     private static final int UNIFORM_SIZE = new Std140SizeCalculator()
+        .putVec4()
+        .putVec4()
         .putVec4()
         .get();
 
@@ -121,11 +137,17 @@ public class ChamsShader extends EntityShader {
         UNIFORM_STORAGE.endFrame();
     }
 
-    private record UniformData(float r, float g, float b, float a) implements DynamicUniformStorage.DynamicUniform {
+    private record UniformData(
+        float r, float g, float b, float a,
+        float mode, float speed, float scale, float intensity,
+        float gr, float gg, float gb, float ga
+    ) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(@NonNull ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
-                .putVec4(r, g, b, a);
+                .putVec4(r, g, b, a)
+                .putVec4(mode, speed, scale, intensity)
+                .putVec4(gr, gg, gb, ga);
         }
     }
 }

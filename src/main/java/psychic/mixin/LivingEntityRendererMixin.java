@@ -64,31 +64,51 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
         chams = Modules.get().get(Chams.class);
     }
 
-    // Chams - player color
+    // Chams - model color (Players tweak or RusherHack Fill mode on any LivingEntity)
 
     @WrapWithCondition(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModel(Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;ILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V"))
     private <TState> boolean render$render(SubmitNodeCollector instance, Model<? super TState> model, TState state, PoseStack matrixStack, RenderType renderLayer, int light, int overlay, int mixColor, TextureAtlasSprite sprite, int outlineColor, ModelFeatureRenderer.CrumblingOverlay crumblingOverlayCommand) {
-        if (!chams.isActive() || !chams.players.get() || !(((IEntityRenderState) state).meteor$getEntity() instanceof Player player))
-            return true;
-        if (chams.ignoreSelf.get() && player == mc.player) return true;
+        if (!chams.isActive()) return true;
 
-        instance.submitModel(model, state, matrixStack, renderLayer, light, overlay, PlayerUtils.getPlayerColor(player, chams.playersColor.get()).getPacked(), sprite, outlineColor, null);
-        return false;
+        Entity entity = ((IEntityRenderState) state).meteor$getEntity();
+        if (entity == null) return true;
+
+        if (chams.players.get() && entity instanceof Player player) {
+            if (!chams.ignoreSelf.get() || player != mc.player) {
+                instance.submitModel(model, state, matrixStack, renderLayer, light, overlay, PlayerUtils.getPlayerColor(player, chams.playersColor.get()).getPacked(), sprite, outlineColor, null);
+                return false;
+            }
+        }
+
+        if (chams.shouldFillModel(entity)) {
+            instance.submitModel(model, state, matrixStack, renderLayer, light, overlay, chams.getEntityColor(entity).getPacked(), sprite, outlineColor, null);
+            return false;
+        }
+
+        return true;
     }
 
-    // Chams - Player texture
+    // Chams - Model texture override
 
     @ModifyReturnValue(method = "getRenderType", at = @At("RETURN"))
     private RenderType getRenderPlayer(RenderType original, S state, boolean isBodyVisible, boolean forceTransparent, boolean appearGlowing) {
-        if (!chams.isActive() || !(((IEntityRenderState) state).meteor$getEntity() instanceof Player player))
-            return original;
+        if (!chams.isActive()) return original;
 
-        if (!chams.players.get() || chams.playersTexture.get())
-            return original;
-        if (chams.ignoreSelf.get() && player == mc.player)
-            return original;
+        Entity entity = ((IEntityRenderState) state).meteor$getEntity();
+        if (entity == null) return original;
 
-        return RenderTypes.itemTranslucent(Chams.BLANK);
+        if (chams.players.get() && entity instanceof Player player) {
+            if (!chams.ignoreSelf.get() || player != mc.player) {
+                if (!chams.playersTexture.get()) return RenderTypes.itemTranslucent(Chams.BLANK);
+                return original;
+            }
+        }
+
+        if (chams.shouldFillModel(entity)) {
+            return RenderTypes.entityTranslucent(Chams.BLANK);
+        }
+
+        return original;
     }
 
     // Chams - Through walls

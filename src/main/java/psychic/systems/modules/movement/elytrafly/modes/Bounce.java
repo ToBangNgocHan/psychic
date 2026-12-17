@@ -48,7 +48,14 @@ public class Bounce extends ElytraFlightMode {
                 if (elytraFly.autoJump.get()) mc.options.keyJump.setDown(true);
                 mc.options.keyUp.setDown(true);
                 mc.player.setYRot(getYawDirection());
-                if (elytraFly.lockPitch.get()) mc.player.setXRot(elytraFly.pitch.get().floatValue());
+                if (elytraFly.lockPitch.get()) {
+                    if (elytraFly.bounceSmartPitch.get()) {
+                        // Lambda smart bounce pitch: 90° while rising/peaking, 4° once falling faster
+                        mc.player.setXRot(mc.player.getDeltaMovement().y > -0.2 ? 90.0f : 4.0f);
+                    } else {
+                        mc.player.setXRot(elytraFly.pitch.get().floatValue());
+                    }
+                }
             }
 
             if (!elytraFly.sprint.get()) {
@@ -107,7 +114,7 @@ public class Bounce extends ElytraFlightMode {
     public static boolean checkConditions(LocalPlayer player) {
         BlockState blockState = player.getInBlockState();
         boolean isClimbing = (blockState.is(BlockTags.CLIMBABLE) && !blockState.is(BlockTags.CAN_GLIDE_THROUGH));
-        return (!player.getAbilities().flying && !player.isPassenger() && !isClimbing && !player.isInWater() && !player.hasEffect(MobEffects.LEVITATION));
+        return (!player.getAbilities().flying && !player.isPassenger() && !isClimbing && !player.isInWater() && !player.isInLava() && !player.hasEffect(MobEffects.LEVITATION));
     }
 
     private static boolean startGliding(LocalPlayer player) {

@@ -41,7 +41,12 @@ public class WireframeEntityRenderer {
 
     @SuppressWarnings("unchecked")
     public static void render(Render3DEvent event, Entity entity, double scale, Color sideColor, Color lineColor, ShapeMode shapeMode) {
-        WireframeEntityRenderer.renderer = event.renderer;
+        render(event, event.renderer, entity, scale, sideColor, lineColor, shapeMode);
+    }
+
+    @SuppressWarnings("unchecked")
+    public static void render(Render3DEvent event, Renderer3D targetRenderer, Entity entity, double scale, Color sideColor, Color lineColor, ShapeMode shapeMode) {
+        WireframeEntityRenderer.renderer = targetRenderer;
         WireframeEntityRenderer.sideColor = sideColor;
         WireframeEntityRenderer.lineColor = lineColor;
         WireframeEntityRenderer.shapeMode = shapeMode;

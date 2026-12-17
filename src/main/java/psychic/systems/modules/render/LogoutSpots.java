@@ -17,6 +17,7 @@ import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.utils.player.PlayerUtils;
 import psychic.utils.render.NametagUtils;
+import psychic.utils.render.RenderUtils;
 import psychic.utils.render.color.Color;
 import psychic.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
@@ -52,6 +53,27 @@ public class LogoutSpots extends Module {
     private final Setting<Boolean> fullHeight = sgGeneral.add(new BoolSetting.Builder()
         .name("full-height")
         .description("Displays the height as the player's full height.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> showTime = sgGeneral.add(new BoolSetting.Builder()
+        .name("show-time")
+        .description("RusherHack-style elapsed timer showing how long ago the player logged out.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Boolean> showTracer = sgRender.add(new BoolSetting.Builder()
+        .name("tracer")
+        .description("Draws a 3D tracer line to each logout spot.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Boolean> chatAlerts = sgGeneral.add(new BoolSetting.Builder()
+        .name("chat-alerts")
+        .description("Logs coordinates to chat when a nearby player logs out or returns.")
         .defaultValue(true)
         .build()
     );
@@ -141,7 +163,10 @@ public class LogoutSpots extends Module {
             }
 
             if (toRemove != -1) {
-                players.remove(toRemove);
+                Entry returned = players.remove(toRemove);
+                if (chatAlerts.get()) {
+                    info("(highlight)%s(default) logged back in at %.0f, %.0f, %.0f.", returned.name, returned.x, returned.y, returned.z);
+                }
             }
         }
     }
@@ -180,6 +205,9 @@ public class LogoutSpots extends Module {
     private void add(Entry entry) {
         players.removeIf(player -> player.uuid.equals(entry.uuid));
         players.add(entry);
+        if (chatAlerts.get()) {
+            info("(highlight)%s(default) logged out at %.0f, %.0f, %.0f (%d HP).", entry.name, entry.x, entry.y, entry.z, entry.health);
+        }
     }
 
     @EventHandler
@@ -207,6 +235,7 @@ public class LogoutSpots extends Module {
         public final String name;
         public final int health, maxHealth;
         public final String healthText;
+        public final long loggedOutAtMs;
 
         public Entry(Player entity) {
             halfWidth = entity.getBbWidth() / 2;
@@ -224,6 +253,7 @@ public class LogoutSpots extends Module {
             maxHealth = Math.round(entity.getMaxHealth() + entity.getAbsorptionAmount());
 
             healthText = " " + health;
+            loggedOutAtMs = System.currentTimeMillis();
         }
 
         public void render3D(Render3DEvent event) {
@@ -231,6 +261,10 @@ public class LogoutSpots extends Module {
                 event.renderer.box(x, y, z, x + xWidth, y + height, z + zWidth, sideColor.get(), lineColor.get(), shapeMode.get(), 0);
             else
                 event.renderer.sideHorizontal(x, y, z, x + xWidth, z, sideColor.get(), lineColor.get(), shapeMode.get());
+
+            if (showTracer.get()) {
+                event.renderer.line(RenderUtils.center.x, RenderUtils.center.y, RenderUtils.center.z, x + halfWidth, y + height * 0.5, z + halfWidth, lineColor.get());
+            }
         }
 
         public void render2D(GuiGraphicsExtractor graphics) {
@@ -253,16 +287,23 @@ public class LogoutSpots extends Module {
             else if (healthPercentage <= 0.666) healthColor = ORANGE;
             else healthColor = GREEN;
 
+            String timeText = "";
+            if (showTime.get()) {
+                long secs = Math.max(0L, (System.currentTimeMillis() - loggedOutAtMs) / 1000L);
+                timeText = secs >= 60 ? " (" + (secs / 60) + "m" + (secs % 60) + "s)" : " (" + secs + "s)";
+            }
+
             // Render background
-            double i = text.getWidth(name) / 2.0 + text.getWidth(healthText) / 2.0;
+            double i = (text.getWidth(name) + text.getWidth(healthText) + text.getWidth(timeText)) / 2.0;
             Renderer2D.COLOR.begin();
             Renderer2D.COLOR.quad(-i, 0, i * 2, text.getHeight(), nameBackgroundColor.get());
             Renderer2D.COLOR.render();
 
-            // Render name and health texts
+            // Render name, health, and elapsed time texts
             text.beginBig(graphics);
             double hX = text.render(name, -i, 0, nameColor.get());
-            text.render(healthText, hX, 0, healthColor);
+            double tX = text.render(healthText, hX, 0, healthColor);
+            if (!timeText.isEmpty()) text.render(timeText, tX, 0, Color.LIGHT_GRAY);
             text.end();
 
             NametagUtils.end(graphics);

@@ -15,6 +15,7 @@ import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.Xray;
 import psychic.utils.Utils;
 import psychic.utils.misc.ListMode;
+import psychic.utils.misc.TickJitter;
 import psychic.utils.player.InvUtils;
 import psychic.utils.world.BlockUtils;
 import meteordevelopment.orbit.EventHandler;
@@ -90,6 +91,23 @@ public class AutoTool extends Module {
         .build()
     ));
 
+    private final Setting<Boolean> humanizeDelay = sgGeneral.add(new BoolSetting.Builder()
+        .name("humanize-delay")
+        .description("Anubis-style LegitAutoTool: adds natural tick jitter to tool switches and slot returns.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Integer> returnDelay = sgGeneral.add(new IntSetting.Builder()
+        .name("return-delay")
+        .description("Ticks to wait after stopping mining before returning to your previous slot.")
+        .defaultValue(2)
+        .range(0, 10)
+        .sliderRange(0, 6)
+        .visible(switchBack::get)
+        .build()
+    );
+
     // Whitelist and blacklist
 
     private final Setting<ListMode> listMode = sgWhitelist.add(new EnumSetting.Builder<ListMode>()
@@ -119,6 +137,7 @@ public class AutoTool extends Module {
     private boolean shouldSwitch;
     private int ticks;
     private int bestSlot;
+    private int returnTimer = -1;
 
     public AutoTool() {
         super(Categories.Player, "tool", "Automatically switches to the most effective tool when performing an action.", "auto-tool");
@@ -126,10 +145,25 @@ public class AutoTool extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (switchBack.get() && !mc.options.keyAttack.isDown() && wasPressed && InvUtils.previousSlot != -1) {
-            InvUtils.swapBack();
-            wasPressed = false;
-            return;
+        if (switchBack.get() && !mc.options.keyAttack.isDown()) {
+            if (wasPressed && InvUtils.previousSlot != -1) {
+                int delay = returnDelay.get();
+                if (delay <= 0) {
+                    InvUtils.swapBack();
+                    returnTimer = -1;
+                } else {
+                    returnTimer = humanizeDelay.get() ? TickJitter.apply(delay) : delay;
+                }
+                wasPressed = false;
+                return;
+            } else if (returnTimer > 0) {
+                if (--returnTimer == 0 && InvUtils.previousSlot != -1) {
+                    InvUtils.swapBack();
+                    returnTimer = -1;
+                }
+            }
+        } else if (mc.options.keyAttack.isDown()) {
+            returnTimer = -1;
         }
 
         if (ticks <= 0 && shouldSwitch && bestSlot != -1) {
@@ -172,7 +206,8 @@ public class AutoTool extends Module {
         }
 
         if ((bestSlot != -1 && (bestScore > getScore(currentStack, blockState, silkTouchForEnderChest.get(), fortuneForOresCrops.get(), prefer.get(), itemStack -> !shouldStopUsing(itemStack))) || shouldStopUsing(currentStack) || !isTool(currentStack))) {
-            ticks = switchDelay.get();
+            int baseDelay = switchDelay.get();
+            ticks = humanizeDelay.get() ? TickJitter.apply(Math.max(1, baseDelay)) : baseDelay;
 
             if (ticks == 0) InvUtils.swap(bestSlot, true);
             else shouldSwitch = true;

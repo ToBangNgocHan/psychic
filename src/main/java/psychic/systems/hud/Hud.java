@@ -129,6 +129,13 @@ public class Hud extends System<Hud> implements Iterable<HudElement> {
         register(TargetHud.INFO);
         register(NotificationsHud.INFO);
         register(WatermarkHud.INFO);
+        register(CooldownTrayHud.INFO);
+        register(RadarHud.INFO);
+        register(NowPlayingHud.INFO);
+        register(KeystrokesHud.INFO);
+        register(BindListHud.INFO);
+        register(EntityListHud.INFO);
+        register(DubCounterHud.INFO);
 
         // Default config
         if (isFirstInit) resetToDefaultElements();

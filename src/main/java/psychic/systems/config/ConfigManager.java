@@ -144,8 +144,76 @@ public final class ConfigManager {
         return NbtUtils.toJsonString(toTag());
     }
 
-    public static boolean loadFromString(String json) {
-        CompoundTag tag = NbtUtils.fromJsonString(json);
+    public static @Nullable String toShareCode() {
+        try {
+            return ConfigShareCodec.encodeProfile(toTag());
+        } catch (IOException e) {
+            Psychic.LOG.error("Error encoding config share code", e);
+            return null;
+        }
+    }
+
+    public static boolean copyShareCodeToClipboard() {
+        String code = toShareCode();
+        if (code == null) return false;
+        try {
+            mc.keyboardHandler.setClipboard(code);
+            return true;
+        } catch (Exception e) {
+            Psychic.LOG.error("Error copying config share code to clipboard", e);
+            return false;
+        }
+    }
+
+    public static boolean loadFromShareCode(String code) {
+        CompoundTag tag = ConfigShareCodec.decodeProfile(code);
+        if (tag == null) return false;
+
+        boolean ok = fromTag(tag);
+        if (ok) save();
+        return ok;
+    }
+
+    public static boolean copyModuleShareCode(Module module) {
+        try {
+            String code = ConfigShareCodec.encodeModule(module);
+            mc.keyboardHandler.setClipboard(code);
+            return true;
+        } catch (Exception e) {
+            Psychic.LOG.error("Error copying module share code for '{}'", module.name, e);
+            return false;
+        }
+    }
+
+    public static LoadResult applyModuleShareCode(@Nullable Module expectedModule, String code) {
+        ConfigShareCodec.ModuleShareData data = ConfigShareCodec.decodeModule(code);
+        if (data == null) {
+            return LoadResult.fail("Invalid module share code (expected " + ConfigShareCodec.MODULE_PREFIX + "...).");
+        }
+
+        Module target = expectedModule != null ? expectedModule : Modules.get().get(data.moduleName());
+        if (target == null) {
+            return LoadResult.fail("Unknown module in share code: " + data.moduleName());
+        }
+        if (expectedModule != null && !expectedModule.name.equals(data.moduleName())) {
+            return LoadResult.fail("Share code is for '" + data.moduleName() + "', not '" + expectedModule.name + "'.");
+        }
+
+        if (!data.settings().isEmpty()) target.settings.fromTag(data.settings());
+        else target.settings.reset();
+
+        save();
+        return LoadResult.ok(target.title);
+    }
+
+    public static boolean loadFromString(String content) {
+        if (content == null || content.isBlank()) return false;
+        String trimmed = content.trim();
+        if (ConfigShareCodec.isProfileCode(trimmed)) {
+            return loadFromShareCode(trimmed);
+        }
+
+        CompoundTag tag = NbtUtils.fromJsonString(trimmed);
         if (tag == null) return false;
 
         boolean ok = fromTag(tag);
@@ -505,16 +573,34 @@ public final class ConfigManager {
             return;
         }
 
-        // 1. Clipboard keyword
-        if (trimmed.equalsIgnoreCase("clipboard")) {
-            boolean ok = loadFromClipboard();
+        // 1. Direct compact share code (PSYCHIC1:... or PSYCHICM1:...)
+        if (ConfigShareCodec.isProfileCode(trimmed)) {
+            boolean ok = loadFromShareCode(trimmed);
             callback.accept(ok
-                ? LoadResult.ok("clipboard")
-                : LoadResult.fail("Clipboard does not contain valid JSON config data."));
+                ? LoadResult.ok("share code")
+                : LoadResult.fail("Invalid or corrupted Psychic config share code."));
+            return;
+        }
+        if (ConfigShareCodec.isModuleCode(trimmed)) {
+            callback.accept(applyModuleShareCode(null, trimmed));
             return;
         }
 
-        // 2. Remote URL (http:// or https://)
+        // 2. Clipboard keyword
+        if (trimmed.equalsIgnoreCase("clipboard")) {
+            String clip = mc.keyboardHandler.getClipboard();
+            if (clip != null && ConfigShareCodec.isModuleCode(clip.trim())) {
+                callback.accept(applyModuleShareCode(null, clip.trim()));
+                return;
+            }
+            boolean ok = loadFromClipboard();
+            callback.accept(ok
+                ? LoadResult.ok("clipboard")
+                : LoadResult.fail("Clipboard does not contain valid Psychic config JSON or share code."));
+            return;
+        }
+
+        // 3. Remote URL (http:// or https://)
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             loadFromUrl(trimmed, callback);
             return;

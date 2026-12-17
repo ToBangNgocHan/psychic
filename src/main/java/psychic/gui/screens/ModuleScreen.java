@@ -20,6 +20,8 @@ import psychic.gui.widgets.containers.WSection;
 import psychic.gui.widgets.pressable.WButton;
 import psychic.gui.widgets.pressable.WCheckbox;
 import psychic.gui.widgets.pressable.WFavorite;
+import psychic.systems.config.ConfigManager;
+import psychic.systems.config.ConfigShareCodec;
 import psychic.systems.modules.Module;
 import psychic.systems.modules.Modules;
 import psychic.utils.misc.NbtUtils;
@@ -29,6 +31,7 @@ import net.minecraft.nbt.CompoundTag;
 
 import java.util.Optional;
 
+import static psychic.Psychic.mc;
 import static psychic.utils.Utils.getWindowWidth;
 
 public class ModuleScreen extends WindowScreen {
@@ -150,6 +153,8 @@ public class ModuleScreen extends WindowScreen {
 
     @Override
     public boolean toClipboard() {
+        if (ConfigManager.copyModuleShareCode(module)) return true;
+
         CompoundTag tag = new CompoundTag();
 
         tag.putString("name", module.name);
@@ -162,6 +167,16 @@ public class ModuleScreen extends WindowScreen {
 
     @Override
     public boolean fromClipboard() {
+        String rawClip = mc.keyboardHandler.getClipboard();
+        if (rawClip != null && ConfigShareCodec.isModuleCode(rawClip.trim())) {
+            ConfigManager.LoadResult res = ConfigManager.applyModuleShareCode(module, rawClip.trim());
+            if (!res.success()) return false;
+
+            if (parent instanceof WidgetScreen p) p.reload();
+            reload();
+            return true;
+        }
+
         CompoundTag tag = NbtUtils.fromClipboard();
         if (tag == null) return false;
         if (!tag.getStringOr("name", "").equals(module.name)) return false;

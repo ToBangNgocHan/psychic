@@ -170,6 +170,53 @@ public abstract class MeteorRenderPipelines {
         .build()
     );
 
+    public static final RenderPipeline POST_BLIT = add(new ExtendedRenderPipelineBuilder()
+        .withLocation(Psychic.identifier("pipeline/post/blit"))
+        .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+        .withVertexShader(Psychic.identifier("shaders/post-process/base.vert"))
+        .withFragmentShader(Psychic.identifier("shaders/post-process/blit.frag"))
+        .withBindGroupLayout(BindGroupLayout.builder()
+            .withSampler("u_Texture")
+            .withUniform("PostData", UniformType.UNIFORM_BUFFER)
+            .build())
+        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withCull(false)
+        .build()
+    );
+
+    public static final RenderPipeline POST_COLOR_GRADING = add(new ExtendedRenderPipelineBuilder()
+        .withLocation(Psychic.identifier("pipeline/post/color_grading"))
+        .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+        .withVertexShader(Psychic.identifier("shaders/post-process/base.vert"))
+        .withFragmentShader(Psychic.identifier("shaders/post-process/color_grading.frag"))
+        .withBindGroupLayout(BindGroupLayout.builder()
+            .withSampler("u_Texture")
+            .withUniform("PostData", UniformType.UNIFORM_BUFFER)
+            .withUniform("ColorGradingData", UniformType.UNIFORM_BUFFER)
+            .build())
+        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withCull(false)
+        .build()
+    );
+
+    public static final RenderPipeline POST_MOTION_BLUR = add(new ExtendedRenderPipelineBuilder()
+        .withLocation(Psychic.identifier("pipeline/post/motion_blur"))
+        .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+        .withVertexShader(Psychic.identifier("shaders/post-process/base.vert"))
+        .withFragmentShader(Psychic.identifier("shaders/post-process/motion_blur.frag"))
+        .withBindGroupLayout(BindGroupLayout.builder()
+            .withSampler("u_Texture")
+            .withUniform("PostData", UniformType.UNIFORM_BUFFER)
+            .withUniform("MotionBlurData", UniformType.UNIFORM_BUFFER)
+            .build())
+        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withCull(false)
+        .build()
+    );
+
     private static RenderPipeline add(RenderPipeline pipeline) {
         PIPELINES.add(pipeline);
         return pipeline;

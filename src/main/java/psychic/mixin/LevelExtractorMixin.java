@@ -9,6 +9,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.BreakIndicators;
+import psychic.systems.modules.render.Chams;
 import psychic.systems.modules.render.ESP;
 import psychic.systems.modules.render.NoRender;
 import psychic.systems.modules.world.Ambience;
@@ -35,11 +36,14 @@ public abstract class LevelExtractorMixin {
     @Unique
     private ESP esp;
     @Unique
+    private Chams chams;
+    @Unique
     private NoRender noRender;
 
     @Inject(method = "setLevel", at = @At("TAIL"))
     private void onSetLevel(ClientLevel level, CallbackInfo ci) {
         esp = Modules.get().get(ESP.class);
+        chams = Modules.get().get(Chams.class);
         noRender = Modules.get().get(NoRender.class);
     }
 
@@ -90,7 +94,7 @@ public abstract class LevelExtractorMixin {
         )
     )
     private boolean isEntityVisible$forceRender(boolean original) {
-        if (esp.forceRender()) return true;
+        if ((esp != null && esp.forceRender()) || (chams != null && chams.forceRender())) return true;
         return original;
     }
 

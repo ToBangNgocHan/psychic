@@ -1,6 +1,6 @@
 /*
- * This file is part of the Psychic client.
- * Inspired by ThunderHack-Recode's BoatFly.
+ * This file is part of Psychic (https://github.com/ToBangNgocHan/psychic).
+ * Upgraded with Anubis Client's VehicleAntiKick and BoatNoclip mechanics (https://github.com/4ldenz/Anubis-client), GPL-3.0-only.
  */
 
 package psychic.systems.modules.movement;
@@ -51,15 +51,70 @@ public class BoatFly extends Module {
         .build()
     );
 
+    private final Setting<Boolean> antiKick = sgGeneral.add(new BoolSetting.Builder()
+        .name("vehicle-anti-kick")
+        .description("Anubis-style VehicleAntiKick: periodically applies a micro-drop so servers do not kick for vehicle flight.")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Integer> antiKickInterval = sgGeneral.add(new IntSetting.Builder()
+        .name("anti-kick-interval")
+        .description("Ticks between downward anti-kick pulses.")
+        .defaultValue(28)
+        .range(10, 80)
+        .sliderRange(15, 50)
+        .visible(antiKick::get)
+        .build()
+    );
+
+    private final Setting<Boolean> noclip = sgGeneral.add(new BoolSetting.Builder()
+        .name("noclip")
+        .description("Anubis-style BoatNoclip: disables vehicle block collision while riding.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private int antiKickTicks;
+    private Entity noclippedVehicle;
+
     public BoatFly() {
-        super(Categories.Movement, "boat-fly", "Allows you to fly while riding boats and other vehicles.");
+        super(Categories.Movement, "boat-fly", "Allows you to fly while riding boats and vehicles with anti-kick and optional noclip.");
+    }
+
+    @Override
+    public void onActivate() {
+        antiKickTicks = 0;
+        noclippedVehicle = null;
+    }
+
+    @Override
+    public void onDeactivate() {
+        clearNoclip();
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || !mc.player.isPassenger()) return;
+        if (mc.player == null || !mc.player.isPassenger()) {
+            clearNoclip();
+            antiKickTicks = 0;
+            return;
+        }
         Entity vehicle = mc.player.getVehicle();
-        if (vehicle == null) return;
+        if (vehicle == null) {
+            clearNoclip();
+            return;
+        }
+
+        if (noclip.get()) {
+            if (noclippedVehicle != null && noclippedVehicle != vehicle) {
+                noclippedVehicle.noPhysics = false;
+            }
+            vehicle.noPhysics = true;
+            noclippedVehicle = vehicle;
+        } else {
+            clearNoclip();
+        }
 
         if (matchYaw.get()) {
             vehicle.setYRot(mc.player.getYRot());
@@ -73,6 +128,22 @@ public class BoatFly extends Module {
             vy = -verticalSpeed.get();
         }
 
+        if (antiKick.get() && !vehicle.onGround()) {
+            if (++antiKickTicks >= antiKickInterval.get()) {
+                antiKickTicks = 0;
+                vy = Math.min(vy, -0.045);
+            }
+        } else {
+            antiKickTicks = 0;
+        }
+
         vehicle.setDeltaMovement(horizontal.x, vy, horizontal.z);
+    }
+
+    private void clearNoclip() {
+        if (noclippedVehicle != null) {
+            noclippedVehicle.noPhysics = false;
+            noclippedVehicle = null;
+        }
     }
 }

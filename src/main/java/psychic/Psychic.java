@@ -30,6 +30,7 @@ import psychic.utils.misc.CPSUtils;
 import psychic.utils.misc.FakeClientPlayer;
 import psychic.utils.misc.MeteorStarscript;
 import psychic.utils.misc.Names;
+import psychic.utils.misc.PerformanceBudget;
 import psychic.utils.misc.Version;
 import psychic.utils.misc.input.KeyAction;
 import psychic.utils.misc.input.KeyBinds;
@@ -149,6 +150,7 @@ public class Psychic implements ClientModInitializer {
 
     private void preInit() {
         MeteorExecutor.init();
+        PerformanceBudget.init();
         Utils.init();
         Names.init();
         CombatTracker.init();

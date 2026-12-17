@@ -438,27 +438,36 @@ public class Modules extends System<Modules> {
         add(new AutoTotem());
         add(new AutoTrap());
         add(new AutoWeapon());
+        add(new AutoWeb());
         add(new Backtrack());
         add(new BedAura());
         add(new BowAimbot());
         add(new Burrow());
         add(new Criticals());
         add(new CrystalAura());
+        add(new CrystalOptimizer());
+        add(new FriendGuard());
         add(new Hitboxes());
+        add(new HoleAnchor());
         add(new HoleFiller());
+        add(new KeyThrow());
         add(new KillAura());
+        add(new MaceSmash());
         add(new Offhand());
         add(new SelfTrap());
+        add(new ShieldBreaker());
         add(new Surround());
         add(new Teams());
         add(new TimerRange());
         add(new TriggerBot());
+        add(new WTap());
     }
 
     private void initPlayer() {
         add(new AirPlace());
         add(new AntiAFK());
         add(new AntiHunger());
+        add(new AntiTrap());
         add(new AutoClicker());
         add(new AutoEat());
         add(new AutoFish());
@@ -468,18 +477,23 @@ public class Modules extends System<Modules> {
         add(new AutoRespawn());
         add(new AutoTool());
         add(new ChestSwap());
+        add(new ChorusControl());
+        add(new ElytraSwap());
         add(new FakePlayer());
         add(new FastUse());
         add(new InventoryCleaner());
         add(new MiddleClickExtra());
+        add(new MultiTask());
         add(new NameProtect());
         add(new NoRotate());
         add(new Portals());
         add(new Reach());
         add(new SpeedMine());
+        add(new XCarry());
     }
 
     private void initMovement() {
+        add(new AirStuck());
         add(new AntiVoid());
         add(new AutoWalk());
         add(new Blink());
@@ -494,7 +508,9 @@ public class Modules extends System<Modules> {
         add(new GUIMove());
         add(new Jesus());
         add(new NoFall());
+        add(new NoJumpDelay());
         add(new NoSlow());
+        add(new Parkour());
         add(new SafeWalk());
         add(new Scaffold());
         add(new Sneak());
@@ -502,6 +518,8 @@ public class Modules extends System<Modules> {
         add(new Spider());
         add(new Sprint());
         add(new Step());
+        add(new TickShift());
+        add(new TridentBoost());
         add(new Velocity());
     }
 
@@ -510,23 +528,38 @@ public class Modules extends System<Modules> {
         add(new BetterTooltips());
         add(new BlockESP());
         add(new BlockSelection());
+        add(new BossStack());
         add(new Breadcrumbs());
         add(new BreakIndicators());
         add(new CameraTweaks());
         add(new Chams());
+        add(new ChunkBorders());
+        add(new ColorGrading());
+        add(new CustomCrosshair());
         add(new ESP());
         add(new Freecam());
         add(new FreeLook());
         add(new Fullbright());
         add(new HandView());
+        add(new Hitmarkers());
+        add(new HitParticles());
         add(new HoleESP());
+        add(new JumpCircles());
         add(new LogoutSpots());
+        add(new LowHealthWarning());
+        add(new MobOwner());
+        add(new MotionBlur());
         add(new Nametags());
+        add(new NewChunks());
         add(new NoRender());
+        add(new PearlTrajectory());
+        add(new RangeCircle());
         add(new StorageESP());
+        add(new TargetESP());
         add(new TimeChanger());
         add(new Tracers());
         add(new Trajectories());
+        add(new Waypoints());
         add(new WeatherChanger());
         add(new Xray());
         add(new Zoom());
@@ -548,12 +581,17 @@ public class Modules extends System<Modules> {
 
     private void initMisc() {
         add(new AntiPacketKick());
+        add(new ArmorAlert());
         add(new AutoEZ());
         add(new AutoReconnect());
         add(new AutoTpAccept());
         add(new BetterChat());
+        add(new BorderlessFullscreen());
         add(new ChestStealer());
+        add(new CoordLogger());
+        add(new DiscordPresence());
         add(new InventoryTweaks());
+        add(new LagReducer());
         add(new Notifier());
         add(new PacketCanceller());
         add(new ServerSpoof());

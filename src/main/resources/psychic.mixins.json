@@ -95,6 +95,7 @@
     "FogRendererMixin",
     "FontMixin",
     "FoodDataMixin",
+    "FramerateLimitTrackerMixin",
     "FriendlyByteBufMixin",
     "GameRendererMixin",
     "GlCommandEncoderMixin",

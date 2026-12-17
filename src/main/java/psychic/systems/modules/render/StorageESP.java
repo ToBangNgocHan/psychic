@@ -104,6 +104,28 @@ public class StorageESP extends Module {
         .build()
     );
 
+    public final Setting<Double> sheenIntensity = sgGeneral.add(new DoubleSetting.Builder()
+        .name("sheen-intensity")
+        .description("Animated diagonal highlight sheen across storage shader silhouettes.")
+        .visible(() -> mode.get() == Mode.Shader)
+        .decimalPlaces(2)
+        .defaultValue(0.15)
+        .range(0.0, 1.0)
+        .sliderRange(0.0, 1.0)
+        .build()
+    );
+
+    public final Setting<Double> sheenSpeed = sgGeneral.add(new DoubleSetting.Builder()
+        .name("sheen-speed")
+        .description("Speed of the animated shader sheen.")
+        .visible(() -> mode.get() == Mode.Shader && sheenIntensity.get() > 0.0)
+        .decimalPlaces(2)
+        .defaultValue(0.40)
+        .range(0.05, 3.0)
+        .sliderRange(0.1, 2.0)
+        .build()
+    );
+
     private final Setting<SettingColor> chest = sgGeneral.add(new ColorSetting.Builder()
         .name("chest")
         .description("The color of chests.")

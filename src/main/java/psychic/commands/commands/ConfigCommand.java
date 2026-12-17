@@ -8,8 +8,11 @@ package psychic.commands.commands;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import psychic.commands.Command;
+import psychic.commands.arguments.ModuleArgumentType;
 import psychic.systems.config.ConfigManager;
+import psychic.systems.config.ConfigShareCodec;
 import psychic.systems.friends.Friends;
+import psychic.systems.modules.Module;
 import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 
 import java.util.List;
@@ -116,13 +119,79 @@ public class ConfigCommand extends Command {
         }));
 
         builder.then(literal("paste").executes(_ -> {
+            String clip = mc.keyboardHandler.getClipboard();
+            if (clip != null && ConfigShareCodec.isModuleCode(clip.trim())) {
+                ConfigManager.LoadResult res = ConfigManager.applyModuleShareCode(null, clip.trim());
+                if (res.success()) info("Imported module settings for (highlight)%s(default).", res.message());
+                else error("%s", res.message());
+                return SINGLE_SUCCESS;
+            }
             if (ConfigManager.loadFromClipboard()) {
                 info("Loaded unified config from clipboard (friends.json preserved).");
             } else {
-                error("Clipboard does not contain valid Psychic config JSON.");
+                error("Clipboard does not contain valid Psychic config JSON or share code.");
             }
             return SINGLE_SUCCESS;
         }));
+
+        // .config share (compact PSYCHIC1:... profile code)
+        builder.then(literal("share").executes(_ -> {
+            String code = ConfigManager.toShareCode();
+            if (code != null) {
+                mc.keyboardHandler.setClipboard(code);
+                info("Copied compact config share code to clipboard ((highlight)%d(default) chars).", code.length());
+            } else {
+                error("Failed to generate config share code.");
+            }
+            return SINGLE_SUCCESS;
+        }));
+
+        // .config import <code> (accepts PSYCHIC1:... or PSYCHICM1:...)
+        builder.then(literal("import")
+            .then(argument("code", StringArgumentType.greedyString()).executes(context -> {
+                String code = StringArgumentType.getString(context, "code").trim();
+                ConfigManager.loadFromSource(code, result -> {
+                    if (result.success()) {
+                        info("Imported config from (highlight)%s(default).", result.message());
+                    } else {
+                        error("%s", result.message());
+                    }
+                });
+                return SINGLE_SUCCESS;
+            }))
+        );
+
+        // .config module-copy <module>
+        builder.then(literal("module-copy")
+            .then(argument("module", ModuleArgumentType.create()).executes(context -> {
+                Module module = ModuleArgumentType.get(context);
+                if (ConfigManager.copyModuleShareCode(module)) {
+                    info("Copied compact share code for (highlight)%s(default) to clipboard.", module.title);
+                } else {
+                    error("Failed to copy share code for (highlight)%s(default).", module.title);
+                }
+                return SINGLE_SUCCESS;
+            }))
+        );
+
+        // .config module-paste [module]
+        builder.then(literal("module-paste")
+            .executes(_ -> {
+                String clip = mc.keyboardHandler.getClipboard();
+                ConfigManager.LoadResult res = ConfigManager.applyModuleShareCode(null, clip != null ? clip : "");
+                if (res.success()) info("Imported module share code into (highlight)%s(default).", res.message());
+                else error("%s", res.message());
+                return SINGLE_SUCCESS;
+            })
+            .then(argument("module", ModuleArgumentType.create()).executes(context -> {
+                Module module = ModuleArgumentType.get(context);
+                String clip = mc.keyboardHandler.getClipboard();
+                ConfigManager.LoadResult res = ConfigManager.applyModuleShareCode(module, clip != null ? clip : "");
+                if (res.success()) info("Imported module share code into (highlight)%s(default).", res.message());
+                else error("%s", res.message());
+                return SINGLE_SUCCESS;
+            }))
+        );
 
         // .config legit (one-click closet/legit tuning preset)
         builder.then(literal("legit").executes(_ -> {

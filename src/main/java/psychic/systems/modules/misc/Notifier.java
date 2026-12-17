@@ -20,6 +20,7 @@ import psychic.systems.friends.Friends;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
 import psychic.utils.entity.fakeplayer.FakePlayerEntity;
+import psychic.utils.network.WebhookService;
 import psychic.utils.player.ChatUtils;
 import psychic.utils.player.PlayerUtils;
 import meteordevelopment.orbit.EventHandler;
@@ -191,6 +192,14 @@ public class Notifier extends Module {
         .build()
     );
 
+    private final Setting<Boolean> webhookVisualRange = sgVisualRange.add(new BoolSetting.Builder()
+        .name("discord-webhook")
+        .description("Sends a Discord webhook alert when a non-friend player enters visual range.")
+        .defaultValue(false)
+        .visible(visualRange::get)
+        .build()
+    );
+
     private int timer;
     private boolean loginPacket = true;
     private final Object2IntMap<UUID> totemPopMap = new Object2IntOpenHashMap<>();
@@ -215,6 +224,15 @@ public class Notifier extends Module {
 
                     if (visualMakeSound.get())
                         mc.level.playSound(mc.player, mc.player, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.AMBIENT, 3.0F, 1.0F);
+
+                    if (webhookVisualRange.get()) {
+                        Map<String, String> fields = new LinkedHashMap<>();
+                        fields.put("Player", event.entity.getName().getString());
+                        fields.put("Distance", String.format("%.1fm", event.entity.distanceTo(mc.player)));
+                        fields.put("Coords", event.entity.blockPosition().toShortString());
+                        fields.put("Dimension", PlayerUtils.getDimension().name());
+                        WebhookService.sendEmbed("Visual Range Alert", "Player entered visual range.", 0xFF4B55, fields);
+                    }
                 }
             } else {
                 MutableComponent text = Component.literal(event.entity.getType().getDescription().getString()).withStyle(ChatFormatting.WHITE);

@@ -3,6 +3,7 @@ package psychic.utils.render.postprocess;
 import psychic.Psychic;
 import psychic.events.render.Render2DEvent;
 import meteordevelopment.orbit.EventHandler;
+import meteordevelopment.orbit.EventPriority;
 
 import static psychic.Psychic.mc;
 
@@ -17,6 +18,7 @@ public class PostProcessShaders {
         CHAMS = new ChamsShader();
         ENTITY_OUTLINE = new EntityOutlineShader();
         STORAGE_OUTLINE = new StorageOutlineShader();
+        ScreenPostProcessor.init();
 
         Psychic.EVENT_BUS.subscribe(PostProcessShaders.class);
     }
@@ -32,10 +34,11 @@ public class PostProcessShaders {
         ENTITY_OUTLINE.submitVertices();
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST)
     private static void onRender(Render2DEvent event) {
         CHAMS.render();
         ENTITY_OUTLINE.render();
+        ScreenPostProcessor.render();
     }
 
     public static void onResized(int width, int height) {
@@ -44,5 +47,6 @@ public class PostProcessShaders {
         CHAMS.onResized(width, height);
         ENTITY_OUTLINE.onResized(width, height);
         STORAGE_OUTLINE.onResized(width, height);
+        ScreenPostProcessor.onResized(width, height);
     }
 }

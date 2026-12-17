@@ -8,6 +8,7 @@ package psychic.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.misc.BetterChat;
+import psychic.systems.modules.render.CustomCrosshair;
 import psychic.systems.modules.render.Freecam;
 import psychic.systems.modules.render.NoRender;
 import net.minecraft.client.DeltaTracker;
@@ -71,7 +72,7 @@ public abstract class HudMixin {
 
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void onExtractCrosshair(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
-        if (Modules.get().get(NoRender.class).noCrosshair()) ci.cancel();
+        if (Modules.get().get(NoRender.class).noCrosshair() || Modules.get().isActive(CustomCrosshair.class)) ci.cancel();
     }
 
     @Inject(method = "extractTitle", at = @At("HEAD"), cancellable = true)

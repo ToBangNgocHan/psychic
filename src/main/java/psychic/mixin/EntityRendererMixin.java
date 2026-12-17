@@ -8,6 +8,7 @@ package psychic.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import psychic.systems.modules.Modules;
+import psychic.systems.modules.render.Chams;
 import psychic.systems.modules.render.ESP;
 import psychic.systems.modules.render.Fullbright;
 import psychic.systems.modules.render.Nametags;
@@ -39,12 +40,15 @@ public abstract class EntityRendererMixin<T extends Entity, S extends EntityRend
     @Unique
     private ESP esp;
     @Unique
+    private Chams chams;
+    @Unique
     private NoRender noRender;
 
     // meteor is already initialised at this point
     @Inject(method = "<init>", at = @At("TAIL"))
     private void onInit(EntityRendererProvider.Context context, CallbackInfo ci) {
         esp = Modules.get().get(ESP.class);
+        chams = Modules.get().get(Chams.class);
         noRender = Modules.get().get(NoRender.class);
     }
 
@@ -64,7 +68,7 @@ public abstract class EntityRendererMixin<T extends Entity, S extends EntityRend
 
     @Inject(method = "affectedByCulling", at = @At("HEAD"), cancellable = true)
     void canBeCulled(T entity, CallbackInfoReturnable<Boolean> cir) {
-        if (esp.forceRender()) cir.setReturnValue(false);
+        if ((esp != null && esp.forceRender()) || (chams != null && chams.forceRender())) cir.setReturnValue(false);
     }
 
     @ModifyReturnValue(method = "getSkyLightLevel", at = @At("RETURN"))

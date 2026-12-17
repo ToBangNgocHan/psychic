@@ -7,7 +7,15 @@ package psychic.systems.modules.movement.elytrafly;
 
 public enum ElytraFlightModes {
     Vanilla,
+    Control,
+    GrimControl,
+    Firework,
     Packet,
     Pitch40,
-    Bounce
+    Bounce;
+
+    @Override
+    public String toString() {
+        return this == GrimControl ? "Grim Control" : super.toString();
+    }
 }

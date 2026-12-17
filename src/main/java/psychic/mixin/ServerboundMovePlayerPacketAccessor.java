@@ -17,6 +17,14 @@ public interface ServerboundMovePlayerPacketAccessor {
     void meteor$setY(double y);
 
     @Mutable
+    @Accessor("yRot")
+    void meteor$setYaw(float yRot);
+
+    @Mutable
+    @Accessor("xRot")
+    void meteor$setPitch(float xRot);
+
+    @Mutable
     @Accessor("onGround")
     void meteor$setOnGround(boolean onGround);
 }

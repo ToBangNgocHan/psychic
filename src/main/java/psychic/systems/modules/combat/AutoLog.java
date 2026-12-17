@@ -1,24 +1,15 @@
 /*
  * This file is part of the Meteor Client distribution (https://github.com/MeteorDevelopment/meteor-client).
  * Copyright (c) Meteor Development.
+ * Upgraded with RusherHack AutoDisconnect survival & AFK-travel checks:
+ * Elytra durability, low fireworks, low totems, low armor %, low hunger,
+ * void Y-level guard, and highway target-coordinate arrival disconnect.
  */
 
 package psychic.systems.modules.combat;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import psychic.Psychic;
-import psychic.events.packets.PacketEvent;
-import psychic.events.world.TickEvent;
-import psychic.settings.*;
-import psychic.systems.friends.Friends;
-import psychic.systems.modules.Categories;
-import psychic.systems.modules.Module;
-import psychic.systems.modules.Modules;
-import psychic.systems.modules.misc.AutoReconnect;
-import psychic.utils.Utils;
-import psychic.utils.entity.DamageUtils;
-import psychic.utils.player.PlayerUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -30,13 +21,37 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import psychic.Psychic;
+import psychic.events.packets.PacketEvent;
+import psychic.events.world.TickEvent;
+import psychic.settings.*;
+import psychic.systems.friends.Friends;
+import psychic.systems.modules.Categories;
+import psychic.systems.modules.Module;
+import psychic.systems.modules.Modules;
+import psychic.systems.modules.misc.AutoReconnect;
+import psychic.utils.Utils;
+import psychic.utils.entity.DamageUtils;
+import psychic.utils.player.InvUtils;
+import psychic.utils.player.PlayerUtils;
 
 import java.util.Set;
 
 public class AutoLog extends Module {
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
+
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
+    private final SettingGroup sgSurvival = settings.createGroup("Survival & Elytra");
+    private final SettingGroup sgDestination = settings.createGroup("Destination");
     private final SettingGroup sgEntities = settings.createGroup("Entities");
+
+    // General
 
     private final Setting<Integer> health = sgGeneral.add(new IntSetting.Builder()
         .name("health")
@@ -97,6 +112,115 @@ public class AutoLog extends Module {
         .build()
     );
 
+    // Survival & Elytra (RusherHack AutoDisconnect style)
+
+    private final Setting<Integer> lowTotems = sgSurvival.add(new IntSetting.Builder()
+        .name("low-totems")
+        .description("Disconnects when total Totems of Undying in inventory drop to or below this amount. 0 to disable.")
+        .defaultValue(0)
+        .range(0, 16)
+        .sliderRange(0, 8)
+        .build()
+    );
+
+    private final Setting<Integer> elytraDurability = sgSurvival.add(new IntSetting.Builder()
+        .name("elytra-durability")
+        .description("Disconnects when your equipped Elytra remaining durability reaches or falls below this value. 0 to disable.")
+        .defaultValue(0)
+        .range(0, 200)
+        .sliderRange(0, 60)
+        .build()
+    );
+
+    private final Setting<Integer> lowFireworks = sgSurvival.add(new IntSetting.Builder()
+        .name("low-fireworks")
+        .description("Disconnects when Firework Rockets in inventory drop to or below this count. 0 to disable.")
+        .defaultValue(0)
+        .range(0, 128)
+        .sliderRange(0, 32)
+        .build()
+    );
+
+    private final Setting<Boolean> elytraOnlyWhileFlying = sgSurvival.add(new BoolSetting.Builder()
+        .name("only-while-flying")
+        .description("Only triggers Elytra durability and low firework disconnects while gliding.")
+        .defaultValue(true)
+        .visible(() -> elytraDurability.get() > 0 || lowFireworks.get() > 0)
+        .build()
+    );
+
+    private final Setting<Integer> lowArmorPercent = sgSurvival.add(new IntSetting.Builder()
+        .name("low-armor-percent")
+        .description("Disconnects when any worn armor piece drops to or below this durability percentage. 0 to disable.")
+        .defaultValue(0)
+        .range(0, 50)
+        .sliderRange(0, 30)
+        .build()
+    );
+
+    private final Setting<Integer> lowHunger = sgSurvival.add(new IntSetting.Builder()
+        .name("low-hunger")
+        .description("Disconnects when hunger reaches or falls below this value and you have no food left. 0 to disable.")
+        .defaultValue(0)
+        .range(0, 19)
+        .sliderRange(0, 14)
+        .build()
+    );
+
+    private final Setting<Boolean> voidGuard = sgSurvival.add(new BoolSetting.Builder()
+        .name("void-guard")
+        .description("Disconnects if your Y coordinate drops below the configured threshold.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Integer> minYLevel = sgSurvival.add(new IntSetting.Builder()
+        .name("min-y")
+        .description("Minimum safe Y coordinate before disconnecting.")
+        .defaultValue(-55)
+        .range(-128, 320)
+        .sliderRange(-64, 64)
+        .visible(voidGuard::get)
+        .build()
+    );
+
+    // Destination arrival disconnect (RusherHack AFK highway travel)
+
+    private final Setting<Boolean> disconnectAtCoords = sgDestination.add(new BoolSetting.Builder()
+        .name("disconnect-at-coords")
+        .description("Disconnects automatically when you arrive near the target X/Z coordinates.")
+        .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Integer> targetX = sgDestination.add(new IntSetting.Builder()
+        .name("target-x")
+        .description("Destination X coordinate.")
+        .defaultValue(0)
+        .noSlider()
+        .visible(disconnectAtCoords::get)
+        .build()
+    );
+
+    private final Setting<Integer> targetZ = sgDestination.add(new IntSetting.Builder()
+        .name("target-z")
+        .description("Destination Z coordinate.")
+        .defaultValue(0)
+        .noSlider()
+        .visible(disconnectAtCoords::get)
+        .build()
+    );
+
+    private final Setting<Integer> arrivalRadius = sgDestination.add(new IntSetting.Builder()
+        .name("arrival-radius")
+        .description("Horizontal distance (blocks) to target coordinates that triggers disconnect.")
+        .defaultValue(64)
+        .range(4, 1000)
+        .sliderRange(16, 256)
+        .visible(disconnectAtCoords::get)
+        .build()
+    );
+
     // Entities
 
     private final Setting<Set<EntityType<?>>> entities = sgEntities.add(new EntityTypeListSetting.Builder()
@@ -111,7 +235,8 @@ public class AutoLog extends Module {
         .description("Toggle between counting the total number of all selected entities or each entity individually.")
         .defaultValue(true)
         .visible(() -> !entities.get().isEmpty())
-        .build());
+        .build()
+    );
 
     private final Setting<Integer> combinedEntityThreshold = sgEntities.add(new IntSetting.Builder()
         .name("combined-entity-threshold")
@@ -143,13 +268,12 @@ public class AutoLog extends Module {
         .build()
     );
 
-    // Declaring variables outside the loop for better efficiency
     private final Object2IntMap<EntityType<?>> entityCounts = new Object2IntOpenHashMap<>();
 
     private int pops;
 
     public AutoLog() {
-        super(Categories.Combat, "log", "Automatically disconnects you when certain requirements are met.", "auto-log");
+        super(Categories.Combat, "log", "Automatically disconnects on low health, survival hazards, Elytra limits, or destination arrival.", "auto-log");
     }
 
     @Override
@@ -174,12 +298,15 @@ public class AutoLog extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
+        if (mc.player == null || mc.level == null) return;
+
         float playerHealth = mc.player.getHealth();
         if (playerHealth <= 0) {
             this.toggle();
             return;
         }
-        if (playerHealth <= health.get()) {
+
+        if (health.get() > 0 && playerHealth <= health.get()) {
             disconnect("Health was lower than " + health.get() + ".");
             if (smartToggle.get()) {
                 if (isActive()) this.toggle();
@@ -188,17 +315,32 @@ public class AutoLog extends Module {
             return;
         }
 
-        if (smart.get() && playerHealth + mc.player.getAbsorptionAmount() - PlayerUtils.possibleHealthReductions() < health.get()) {
+        if (health.get() > 0 && smart.get() && playerHealth + mc.player.getAbsorptionAmount() - PlayerUtils.possibleHealthReductions() < health.get()) {
             disconnect("Health was going to be lower than " + health.get() + ".");
             if (toggleOff.get()) this.toggle();
             return;
         }
 
+        // Survival & Elytra checks (RusherHack AutoDisconnect)
+        if (checkSurvivalTriggers()) return;
+
+        // Destination arrival check
+        if (disconnectAtCoords.get()) {
+            double dx = mc.player.getX() - targetX.get();
+            double dz = mc.player.getZ() - targetZ.get();
+            double r = arrivalRadius.get();
+            if (dx * dx + dz * dz <= r * r) {
+                disconnect("Arrived within " + arrivalRadius.get() + " blocks of (" + targetX.get() + ", " + targetZ.get() + ").");
+                if (toggleOff.get()) this.toggle();
+                return;
+            }
+        }
+
         if (!onlyTrusted.get() && !instantDeath.get() && entities.get().isEmpty())
-            return; // only check all entities if needed
+            return;
 
         for (Entity entity : mc.level.entitiesForRendering()) {
-            if (entity instanceof Player player && player.getUUID() != mc.player.getUUID()) {
+            if (entity instanceof Player player && !player.getUUID().equals(mc.player.getUUID())) {
                 if (onlyTrusted.get() && player != mc.player && !Friends.get().isFriend(player)) {
                     disconnect(Component.literal("Non-trusted player '" + ChatFormatting.RED + player.getName().getString() + ChatFormatting.WHITE + "' appeared in your render distance."));
                     if (toggleOff.get()) this.toggle();
@@ -214,13 +356,10 @@ public class AutoLog extends Module {
             }
         }
 
-        // Entities detection Logic
         if (!entities.get().isEmpty()) {
-            // Reset totalEntities count and clear the entityCounts map
             int totalEntities = 0;
             entityCounts.clear();
 
-            // Iterate through all entities in the world and count the ones that match the selected types and are within range
             for (Entity entity : mc.level.entitiesForRendering()) {
                 if (PlayerUtils.isWithin(entity, range.get()) && entities.get().contains(entity.getType())) {
                     totalEntities++;
@@ -234,7 +373,6 @@ public class AutoLog extends Module {
                 disconnect("Total number of selected entities within range exceeded the limit.");
                 if (toggleOff.get()) this.toggle();
             } else if (!useTotalCount.get()) {
-                // Check if the count of each entity type exceeds the specified limit
                 for (Object2IntMap.Entry<EntityType<?>> entry : entityCounts.object2IntEntrySet()) {
                     if (entry.getIntValue() >= individualEntityThreshold.get()) {
                         disconnect("Number of " + entry.getKey().getDescription().getString() + " within range exceeded the limit.");
@@ -244,6 +382,77 @@ public class AutoLog extends Module {
                 }
             }
         }
+    }
+
+    private boolean checkSurvivalTriggers() {
+        // Void Y guard
+        if (voidGuard.get() && mc.player.getY() <= minYLevel.get()) {
+            disconnect("Y level dropped below " + minYLevel.get() + ".");
+            if (toggleOff.get()) this.toggle();
+            return true;
+        }
+
+        // Low totems
+        if (lowTotems.get() > 0) {
+            int totems = InvUtils.find(Items.TOTEM_OF_UNDYING).count();
+            if (totems <= lowTotems.get()) {
+                disconnect("Totem count reached " + totems + " (<= " + lowTotems.get() + ").");
+                if (toggleOff.get()) this.toggle();
+                return true;
+            }
+        }
+
+        // Elytra durability & low fireworks
+        boolean flyingOk = !elytraOnlyWhileFlying.get() || mc.player.isFallFlying();
+        if (flyingOk) {
+            if (elytraDurability.get() > 0) {
+                ItemStack chest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+                if (chest.is(Items.ELYTRA) && chest.isDamageableItem()) {
+                    int remaining = chest.getMaxDamage() - chest.getDamageValue();
+                    if (remaining <= elytraDurability.get()) {
+                        disconnect("Elytra durability dropped to " + remaining + ".");
+                        if (toggleOff.get()) this.toggle();
+                        return true;
+                    }
+                }
+            }
+
+            if (lowFireworks.get() > 0) {
+                int rockets = InvUtils.find(Items.FIREWORK_ROCKET).count();
+                if (rockets <= lowFireworks.get()) {
+                    disconnect("Firework Rocket count reached " + rockets + " (<= " + lowFireworks.get() + ").");
+                    if (toggleOff.get()) this.toggle();
+                    return true;
+                }
+            }
+        }
+
+        // Low armor durability %
+        if (lowArmorPercent.get() > 0) {
+            for (EquipmentSlot slot : ARMOR_SLOTS) {
+                ItemStack piece = mc.player.getItemBySlot(slot);
+                if (piece.isEmpty() || !piece.isDamageableItem() || piece.is(Items.ELYTRA)) continue;
+                int max = Math.max(piece.getMaxDamage(), 1);
+                int pct = (int) Math.round(((max - piece.getDamageValue()) * 100.0) / max);
+                if (pct <= lowArmorPercent.get()) {
+                    disconnect(piece.getHoverName().getString() + " durability dropped to " + pct + "%.");
+                    if (toggleOff.get()) this.toggle();
+                    return true;
+                }
+            }
+        }
+
+        // Low hunger with no food left
+        if (lowHunger.get() > 0 && mc.player.getFoodData().getFoodLevel() <= lowHunger.get()) {
+            boolean hasFood = InvUtils.find(Utils::isFood).found();
+            if (!hasFood) {
+                disconnect("Hunger dropped to " + mc.player.getFoodData().getFoodLevel() + " with no food left.");
+                if (toggleOff.get()) this.toggle();
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void disconnect(String reason) {

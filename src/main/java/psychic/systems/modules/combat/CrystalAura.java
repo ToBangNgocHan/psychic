@@ -22,6 +22,7 @@ import psychic.settings.*;
 import psychic.systems.friends.Friends;
 import psychic.systems.modules.Categories;
 import psychic.systems.modules.Module;
+import psychic.utils.Utils;
 import psychic.utils.entity.DamageUtils;
 import psychic.utils.entity.EntityUtils;
 import psychic.utils.entity.Target;
@@ -48,6 +49,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -347,6 +349,23 @@ public class CrystalAura extends Module {
         .name("only-own")
         .description("Only breaks own crystals.")
         .defaultValue(false)
+        .build()
+    );
+
+    private final Setting<Boolean> lootGuard = sgBreak.add(new BoolSetting.Builder()
+        .name("loot-guard")
+        .description("Anubis-style LootGuard: skips breaking crystals near valuable dropped PvP gear (netherite/diamond gear, totems, shulkers, maces).")
+        .defaultValue(true)
+        .build()
+    );
+
+    private final Setting<Double> lootGuardRadius = sgBreak.add(new DoubleSetting.Builder()
+        .name("loot-guard-radius")
+        .description("Horizontal/3D safety radius around valuable dropped items.")
+        .defaultValue(5.5)
+        .range(2.0, 9.0)
+        .sliderRange(3.0, 7.0)
+        .visible(lootGuard::get)
         .build()
     );
 
@@ -783,6 +802,9 @@ public class CrystalAura extends Module {
         // Check only break own
         if (onlyBreakOwn.get() && !placedCrystals.contains(entity.getId())) return 0;
 
+        // Anubis-style LootGuard: protect valuable dropped loot from explosion destruction
+        if (lootGuard.get() && isNearValuableLoot(entity.position())) return 0;
+
         // Check if it should already be removed
         if (removed.contains(entity.getId())) return 0;
 
@@ -809,6 +831,30 @@ public class CrystalAura extends Module {
         if (damage < minimumDamage) return 0f;
 
         return damage;
+    }
+
+    private boolean isNearValuableLoot(Vec3 crystalPos) {
+        if (mc.level == null) return false;
+        double rSq = lootGuardRadius.get() * lootGuardRadius.get();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (!(e instanceof ItemEntity item) || !item.isAlive()) continue;
+            if (item.position().distanceToSqr(crystalPos) > rSq) continue;
+            if (isValuableLoot(item.getItem())) return true;
+        }
+        return false;
+    }
+
+    private static boolean isValuableLoot(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        Item item = stack.getItem();
+        if (item == Items.TOTEM_OF_UNDYING || item == Items.ENCHANTED_GOLDEN_APPLE || item == Items.ELYTRA
+            || item == Items.MACE || item == Items.TRIDENT || item == Items.BEACON || item == Items.NETHER_STAR
+            || item == Items.NETHERITE_INGOT || item == Items.NETHERITE_SCRAP || item == Items.ANCIENT_DEBRIS) {
+            return true;
+        }
+        if (Utils.isShulker(item)) return true;
+        String id = item.toString().toLowerCase();
+        return id.contains("netherite_") || id.contains("diamond_");
     }
 
     private void doBreak(Entity crystal) {

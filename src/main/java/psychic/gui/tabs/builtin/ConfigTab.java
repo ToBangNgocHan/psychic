@@ -19,6 +19,8 @@ import psychic.utils.player.ChatUtils;
 import psychic.utils.render.prompts.YesNoPrompt;
 import net.minecraft.client.gui.screens.Screen;
 
+import static psychic.Psychic.mc;
+
 public class ConfigTab extends Tab {
     public ConfigTab() {
         super("Config");
@@ -111,16 +113,27 @@ public class ConfigTab extends Tab {
             };
 
             WHorizontalList clipRow = add(theme.horizontalList()).expandX().widget();
-            WButton copyBtn = clipRow.add(theme.button("Copy JSON")).expandX().widget();
-            copyBtn.action = () -> {
-                if (ConfigManager.copyToClipboard()) ChatUtils.infoPrefix("Config", "Copied unified config JSON to clipboard.");
-                else ChatUtils.errorPrefix("Config", "Failed to copy config.");
+            WButton copyCodeBtn = clipRow.add(theme.button("Copy Code")).expandX().widget();
+            copyCodeBtn.action = () -> {
+                String code = ConfigManager.toShareCode();
+                if (code != null) {
+                    mc.keyboardHandler.setClipboard(code);
+                    ChatUtils.infoPrefix("Config", "Copied compact share code (%d chars) to clipboard.", code.length());
+                } else {
+                    ChatUtils.errorPrefix("Config", "Failed to generate share code.");
+                }
             };
 
-            WButton pasteBtn = clipRow.add(theme.button("Paste JSON")).expandX().widget();
+            WButton pasteBtn = clipRow.add(theme.button("Paste")).expandX().widget();
             pasteBtn.action = () -> {
-                if (ConfigManager.loadFromClipboard()) ChatUtils.infoPrefix("Config", "Loaded unified config from clipboard.");
-                else ChatUtils.errorPrefix("Config", "Invalid config JSON in clipboard.");
+                if (ConfigManager.loadFromClipboard()) ChatUtils.infoPrefix("Config", "Loaded config from clipboard.");
+                else ChatUtils.errorPrefix("Config", "Invalid config JSON or share code in clipboard.");
+            };
+
+            WButton copyJsonBtn = clipRow.add(theme.button("Copy JSON")).expandX().widget();
+            copyJsonBtn.action = () -> {
+                if (ConfigManager.copyToClipboard()) ChatUtils.infoPrefix("Config", "Copied unified config JSON to clipboard.");
+                else ChatUtils.errorPrefix("Config", "Failed to copy config.");
             };
 
             WButton legitBtn = clipRow.add(theme.button("Legit Preset")).expandX().widget();

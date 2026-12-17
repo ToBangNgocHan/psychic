@@ -20,6 +20,7 @@ import psychic.systems.config.Config;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.misc.InventoryTweaks;
 import psychic.systems.modules.player.FastUse;
+import psychic.systems.modules.player.MultiTask;
 import psychic.systems.modules.render.ESP;
 import psychic.systems.modules.render.Freecam;
 import psychic.utils.Utils;
@@ -222,6 +223,25 @@ public abstract class MinecraftMixin implements IMinecraft {
 
         continueAttack(isBreaking);
         isBreaking = false;
+    }
+
+    @ModifyExpressionValue(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z", ordinal = 0))
+    private boolean psychic$multiTaskHandleKeybinds(boolean original) {
+        if (original && Modules.get() != null && Modules.get().isActive(MultiTask.class)) {
+            if (!options.keyUse.isDown() && gameMode != null && player != null) {
+                gameMode.releaseUsingItem(player);
+            }
+            return false;
+        }
+        return original;
+    }
+
+    @ModifyExpressionValue(method = "continueAttack", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z"))
+    private boolean psychic$multiTaskContinueAttack(boolean original) {
+        if (original && Modules.get() != null && Modules.get().isActive(MultiTask.class)) {
+            return false;
+        }
+        return original;
     }
 
     // Interface

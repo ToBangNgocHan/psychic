@@ -1,10 +1,10 @@
 package psychic.utils.render.postprocess;
 
+import net.minecraft.world.entity.Entity;
 import psychic.renderer.MeshRenderer;
 import psychic.renderer.MeteorRenderPipelines;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.ESP;
-import net.minecraft.world.entity.Entity;
 
 public class EntityOutlineShader extends EntityShader {
     private static ESP esp;
@@ -31,7 +31,15 @@ public class EntityOutlineShader extends EntityShader {
             esp.outlineWidth.get(),
             esp.fillOpacity.get().floatValue(),
             esp.shapeMode.get().ordinal(),
-            esp.glowMultiplier.get().floatValue()
+            esp.glowMultiplier.get().floatValue(),
+            esp.sheenIntensity.get().floatValue(),
+            esp.sheenSpeed.get().floatValue(),
+            esp.shaderFillPattern.get().ordinal(),
+            esp.patternScale.get().floatValue(),
+            esp.rainbowGradient.get(),
+            esp.rainbowSpeed.get().floatValue(),
+            esp.rainbowScale.get().floatValue(),
+            esp.outlineFade.get().floatValue()
         ));
     }
 }

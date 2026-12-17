@@ -17,6 +17,7 @@ import psychic.mixininterface.IEntityRenderState;
 import psychic.mixininterface.ILevelRenderer;
 import psychic.systems.modules.Modules;
 import psychic.systems.modules.render.BlockSelection;
+import psychic.systems.modules.render.Chams;
 import psychic.systems.modules.render.ESP;
 import psychic.systems.modules.render.NoRender;
 import psychic.utils.OutlineRenderCommandQueue;
@@ -94,7 +95,7 @@ public abstract class LevelRendererMixin implements ILevelRenderer {
             );
         }
 
-        draw(levelRenderState, poseStack, PostProcessShaders.CHAMS, _ -> Color.WHITE);
+        draw(levelRenderState, poseStack, PostProcessShaders.CHAMS, entity -> Modules.get().get(Chams.class).getEntityColor(entity));
         draw(levelRenderState, poseStack, PostProcessShaders.ENTITY_OUTLINE, entity -> Modules.get().get(ESP.class).getColor(entity));
     }
 
